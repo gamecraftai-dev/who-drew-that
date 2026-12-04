@@ -153,6 +153,7 @@ function renderSettings(){app.innerHTML=`<h2>⚙ ${t('settings')}</h2><div class
  <label><input type="checkbox" id="vb" ${S.vib?'checked':''} style="width:auto"> ${t('vib')}</label><label><input type="checkbox" id="nt" ${S.notif?'checked':''} style="width:auto"> ${t('notif')}</label>
  <label>${t('gfx')}<select id="gf"><option value="low">${t('low')}</option><option value="med">${t('med')}</option><option value="high">${t('high')}</option></select></label>
  <div class="dim">${t('privacy')}</div>
+ <div class="dim" style="font-size:12px;line-height:1.5"><b>Credits</b><br>Game by GameCraft AI.<br>City/country data: dr5hn countries-states-cities-database (ODbL), via country-state-city.<br>Voice: WebRTC with Google public STUN.<br>Icons and avatars: made for this game.</div>
  <button id="dc">📣 ${t('devch')}</button><button id="mg">🎮 ${t('more')}</button></div><button id="bk" class="p">${t('back')}</button>`;
  const $=i=>document.getElementById(i);$('lg').value=S.lang;$('gf').value=S.gfx;
  $('lg').onchange=e=>{S.lang=e.target.value;save();render()};$('sfx').oninput=e=>{S.sfx=+e.target.value;save()};$('mu').oninput=e=>{S.music=+e.target.value;save()};
