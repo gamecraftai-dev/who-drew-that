@@ -66,8 +66,13 @@ function toast(m){clearTimeout(toastT);document.querySelectorAll('.toast').forEa
 function vib(n){if(S.vib&&navigator.vibrate)navigator.vibrate(n)}
 // sound: tiny WebAudio synth (no assets)
 let ac;function beep(f,d,v,type){if(!S.sfx)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.value=(v||.2)*S.sfx/100;o.connect(g);g.connect(ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}}
-const stinger=k=>{if(k==='win'){[523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,.3,.25),i*120))}else if(k==='lose'){[392,330,262].forEach((f,i)=>setTimeout(()=>beep(f,.35,.25,'sawtooth'),i*150))}else if(k==='reveal'){beep(120,.5,.3,'triangle');setTimeout(()=>beep(90,.6,.3,'triangle'),200)}else if(k==='tick')beep(900,.05,.1,'square')};
-let musicOn=false,musicT;function music(){if(musicOn||!S.music)return;musicOn=true;const notes=[110,0,131,0,98,0,123,0];let i=0;musicT=setInterval(()=>{const n=notes[i++%8];if(n&&S.music)beep(n,.7,.09*S.music/40,'triangle')},600)}
+const stinger=k=>{if(k==='win'||k==='lose'||k==='reveal')return sfx(k);if(k==='win'){[523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,.3,.25),i*120))}else if(k==='lose'){[392,330,262].forEach((f,i)=>setTimeout(()=>beep(f,.35,.25,'sawtooth'),i*150))}else if(k==='reveal'){beep(120,.5,.3,'triangle');setTimeout(()=>beep(90,.6,.3,'triangle'),200)}else if(k==='tick')beep(900,.05,.1,'square')};
+let mA=null,mKey='';const MK=['menu','lobby','reveal','wc','wcr','draw','discuss','vote','runoff','defense','guess','result'];
+function musicFor(k){if(!MK.includes(k))k=(typeof st!=='undefined'&&st)?'lobby':'menu';if(!S.music){if(mA)mA.pause();return}if(!mA){mA=new Audio();mA.loop=true;mA.preload='auto'}mA.volume=Math.min(1,S.music/100*.6);if(k===mKey&&!mA.paused)return;if(k!==mKey){mKey=k;mA.src='/assets/music/'+k+'.ogg'}mA.play().catch(()=>{})}
+function music(){musicFor(mKey||'menu')}
+const SFXV={click:'click_001',back:'back_001',win:'confirmation_002',lose:'error_003',reveal:'open_001',vote:'pluck_001',ask:'question_001'};
+function sfx(n){if(!S.sfx||!SFXV[n])return;try{const a=new Audio('/assets/sfx/'+SFXV[n]+'.ogg');a.volume=Math.min(1,S.sfx/100);a.play().catch(()=>{})}catch(e){}}
+document.addEventListener('click',e=>{if(e.target.closest('button'))sfx(e.target.closest('#bk,#lv')?'back':'click')},true);
 // net
 function connect(){const p=location.protocol==='https:'?'wss':'ws';ws=new WebSocket(p+'://'+location.host);
 ws.onopen=()=>{connTries=0;if(localStorage.wdtAT&&localStorage.wdtUser)send({t:'resume',user:localStorage.wdtUser,tok:localStorage.wdtAT});const tk=sessionStorage.wdtTok||localStorage.wdtTok;if(tk&&(st||wantRejoin))send({t:'rejoin',token:tk});if(pendingMsg){send(pendingMsg);pendingMsg=null}render()};
@@ -116,7 +121,7 @@ function phaseEnter(prev,m){
  if(m.phase==='draw'&&m.turn.drawer===me)vib([100,60,100]);
  if(m.phase==='result'){const imp=m.result.imposter===me,win=imp?m.result.impWin:!m.result.impWin;stinger(win?'win':'lose');vib(win?[80,40,80]:300);S.games++;if(imp&&m.result.impWin){S.wi++;S.dayWin=S.dayKey}if(!imp&&!m.result.impWin)S.wn++;if(win)unlock(imp?'bluff':'detective');if(S.games>=1)unlock('first');save()}}
 function unlock(k){if(!S.ach[k]){S.ach[k]=1;save()}}
-function render(){dir();if(!st&&VC.on){VC.on=false;Object.values(VC.pcs).forEach(p=>p.close());VC.pcs={};Object.values(VC.audio).forEach(a=>a.remove());VC.audio={};try{VC.stream.getTracks().forEach(t=>t.stop())}catch(e){}}setTimeout(vcBtn,0);if(!AUTH)return renderAuth();if(screen==='game'&&st){return renderGame()}
+function render(){dir();try{musicFor(st?st.phase:'menu')}catch(e){}if(!st&&VC.on){VC.on=false;Object.values(VC.pcs).forEach(p=>p.close());VC.pcs={};Object.values(VC.audio).forEach(a=>a.remove());VC.audio={};try{VC.stream.getTracks().forEach(t=>t.stop())}catch(e){}}setTimeout(vcBtn,0);if(!AUTH)return renderAuth();if(screen==='game'&&st){return renderGame()}
  if(screen==='vip')return renderVip();if(screen==='pubset')return renderPubSet();if(screen==='settings')return renderSettings();if(screen==='shop')return renderShop();if(screen==='stats')return renderStats();renderHome()}
 function head(){return `<h1>${t('title')} <span>${t('title2')}</span></h1>`}
 function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
@@ -165,10 +170,10 @@ function renderSettings(){app.innerHTML=`<h2>⚙ ${t('settings')}</h2><div class
  <label><input type="checkbox" id="vb" ${S.vib?'checked':''} style="width:auto"> ${t('vib')}</label><label><input type="checkbox" id="nt" ${S.notif?'checked':''} style="width:auto"> ${t('notif')}</label>
  <label>${t('gfx')}<select id="gf"><option value="low">${t('low')}</option><option value="med">${t('med')}</option><option value="high">${t('high')}</option></select></label>
  <div class="dim">${t('privacy')}</div>
- <div class="dim" style="font-size:12px;line-height:1.5"><b>Credits</b><br>Game by GameCraft AI.<br>Anime portraits: stevenburrow (CC0, OpenGameArt).<br>City/country data: dr5hn countries-states-cities-database (ODbL), via country-state-city.<br>Voice: WebRTC with Google public STUN.<br>Icons and avatars: made for this game.</div>
+ <div class="dim" style="font-size:12px;line-height:1.5"><b>Credits</b><br>Game by GameCraft AI.<br>Anime portraits: stevenburrow (CC0, OpenGameArt).<br>Music: SubspaceAudio "12 Music Loops" (CC0, OpenGameArt). Interface sounds: Kenney (CC0).<br>City/country data: dr5hn countries-states-cities-database (ODbL), via country-state-city.<br>Voice: WebRTC with Google public STUN.<br>Icons and avatars: made for this game.</div>
  <button id="dc">📣 ${t('devch')}</button><button id="mg">🎮 ${t('more')}</button></div><button id="bk" class="p">${t('back')}</button>`;
  const $=i=>document.getElementById(i);$('lg').value=S.lang;$('gf').value=S.gfx;
- $('lg').onchange=e=>{S.lang=e.target.value;save();render()};$('sfx').oninput=e=>{S.sfx=+e.target.value;save()};$('mu').oninput=e=>{S.music=+e.target.value;save()};
+ $('lg').onchange=e=>{S.lang=e.target.value;save();render()};$('sfx').oninput=e=>{S.sfx=+e.target.value;save()};$('mu').oninput=e=>{S.music=+e.target.value;try{musicFor(mKey)}catch(x){}save()};
  $('vb').onchange=e=>{S.vib=e.target.checked;save()};$('nt').onchange=e=>{S.notif=e.target.checked;save()};$('gf').onchange=e=>{S.gfx=e.target.value;save();document.body.classList.toggle('low',S.gfx==='low')};
  $('dc').onclick=()=>window.open(DEV_CH,'_blank');$('mg').onclick=()=>window.open(DEV_SITE,'_blank');$('bk').onclick=()=>{screen=st?'game':'home';render()}}
 function renderShop(){app.innerHTML=`<h2>🎨 ${t('shop')}</h2><div class="card col grow" style="overflow:auto"><div class="dim">${t('skinhint')}</div><div class="row"><span>Coins: <b>${AUTH?AUTH.coins||0:0}</b></span><span>Cards: <b>${AUTH?AUTH.cards||0:0}</b></span>${AUTH&&AUTH.vip?'<span style="color:#ffd45a">VIP</span>':''}</div>${adminPanel()}
