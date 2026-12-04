@@ -199,7 +199,7 @@ wss.on('connection', ws => {
 });
 function handle(ws, m) {
   if (m.t === 'ping') return send(ws, { t: 'pong' });
-  if (m.t === 'admin') { const adm = isAdm(ws.acct && ws.acct.user); const pw = process.env.ADMIN_PASS || ''; const good = (() => { try { const a = crypto.createHash('sha256').update(String(m.code || '')).digest(), b = crypto.createHash('sha256').update(pw).digest(); return pw.length >= 6 && crypto.timingSafeEqual(a, b); } catch { return false; } })();
+  if (m.t === 'admin') { const adm = isAdm(ws.acct && ws.acct.user); const pw = process.env.ADMIN_PASS || ''; const need = pw.length >= 6; const good = !need || (() => { try { const a = crypto.createHash('sha256').update(String(m.code || '')).digest(), b = crypto.createHash('sha256').update(pw).digest(); return crypto.timingSafeEqual(a, b); } catch { return false; } })();
     ws.admN = (ws.admN || []).filter(x => now() - x < 60000); if (ws.admN.length >= 6) return send(ws, { t: 'adminres', ok: false, m: 'slow' }); ws.admN.push(now());
     if (!adm || !good) { console.log('ADMIN denied', ws.acct && A.key(ws.acct.user)); return send(ws, { t: 'adminres', ok: false, m: 'denied' }); }
     const u = String(m.user || '').slice(0, 20); const o = {}; if (m.vip !== undefined) o.vip = !!m.vip; o.coins = m.coins | 0; o.cards = m.cards | 0; const res = A.grant(u, o); console.log('ADMIN', A.key(ws.acct.user), 'to', A.key(u), JSON.stringify(o), !!res); return send(ws, { t: 'adminres', ok: !!res, user: u, res }); }
@@ -208,7 +208,7 @@ function handle(ws, m) {
     const now0 = Date.now(); ws.authN = (ws.authN || []).filter(x => now0 - x < 60000); if (ws.authN.length >= 8) return send(ws, { t: 'autherr', m: 'slow' }); ws.authN.push(now0);
     let o; if (m.t === 'resume') { const a = A.byToken(m.user, m.tok); o = a ? { acct: a, tok: m.tok } : { err: 'badlogin' }; } else o = m.t === 'signup' ? A.signup(m) : A.login(m);
     if (o.err) return send(ws, { t: 'autherr', m: o.err });
-    ws.acct = o.acct; return send(ws, { t: 'authok', tok: o.tok, profile: { ...A.pub(o.acct), admin: isAdm(o.acct.user) } });
+    ws.acct = o.acct; return send(ws, { t: 'authok', tok: o.tok, profile: { ...A.pub(o.acct), admin: isAdm(o.acct.user), adminpw: (process.env.ADMIN_PASS || '').length >= 6 } });
   }
   if (['create', 'quick', 'join'].includes(m.t)) { if (!ws.acct) return send(ws, { t: 'autherr', m: 'needlogin' }); m.name = ws.acct.user; ws.sk = Math.max(0, Math.min(8, m.sk | 0)); ws.admOff = !!m.admOff; }
   if (m.t === 'create') { const r = makeRoom(false); r.isListed = !!m.listed; r.maxP = Math.max(4, Math.min(6, +m.maxP || 6)); if (m.drawSecs) r.settings.drawSecs = Math.max(MIN_DRAW, Math.min(40, +m.drawSecs)); if (m.discSecs) r.settings.discSecs = Math.max(MIN_DISC, Math.min(300, +m.discSecs)); return join(ws, r, m.name, m.av); }
