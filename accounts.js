@@ -20,12 +20,12 @@ async function save() {
   saving = false; if (dirty) setTimeout(save, 2000);
 }
 const key = u => String(u).trim().toLowerCase();
-const ADMIN_NAME = 'crimason_2009';
+const ADMIN_NAME = 'crimson_2009';
 const LEET = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', '$': 's', '!': 'i' };
 function reservedName(u) {
   const k = key(u); if (k === ADMIN_NAME) return false;
   const n = k.replace(/[_.\- ]/g, '').replace(/[013457@$!]/g, c => LEET[c]);
-  return n.includes('crimason');
+  return n.includes('crimson') || n.includes('crimason');
 }
 const hash = (p, salt) => crypto.scryptSync(p, salt, 32).toString('hex');
 function signup(o) {
