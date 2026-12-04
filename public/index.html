@@ -42,6 +42,7 @@ button{border:0;border-radius:14px;font-weight:700;box-shadow:0 5px 0 #0007,inse
 button:active{transform:translateY(4px);box-shadow:0 1px 0 #0007,inset 0 1px 0 #fff3}
 button.p{box-shadow:0 5px 0 #4b1a8f,0 8px 18px #7c3aed55,inset 0 1px 0 #fff5}button.p:active{box-shadow:0 1px 0 #4b1a8f}
 .card{backdrop-filter:blur(6px);box-shadow:0 10px 30px #0008,inset 0 1px 0 #fff1}
+input[type=range]{accent-color:#a855f7}
 select{background:#110c20;color:#eee;border:1px solid #3a2a66;border-radius:12px;padding:12px;font-size:16px;width:100%}
 </style></head><body><div id="app"></div>
 <script>
@@ -236,7 +237,7 @@ dir();connect();render();
 
 async function vcIce(){if(!VC.ice){try{VC.ice=await (await fetch('/ice')).json()}catch(e){VC.ice=[{urls:'stun:stun.l.google.com:19302'}]}}return VC.ice}
 function vcBtn(){let b=document.getElementById('vcb');if(!st){if(b)b.remove();return}
- if(!b){b=document.createElement('button');b.id='vcb';b.style.cssText='position:fixed;right:10px;bottom:10px;z-index:50;width:52px;height:52px;border-radius:26px;font-size:22px;padding:0;box-shadow:0 4px 0 #000a';b.onclick=vcToggle;document.body.appendChild(b)}
+ if(!b){b=document.createElement('button');b.id='vcb';b.style.cssText='position:fixed;left:50%;margin-left:-20px;top:4px;z-index:50;width:40px;height:40px;border-radius:20px;font-size:18px;padding:0;box-shadow:0 4px 0 #000a';b.onclick=vcToggle;document.body.appendChild(b)}
  b.textContent=!VC.on?'🎤':VC.muted?'🔇':'🎙️';b.style.background=!VC.on?'':VC.muted?'#6b2030':'#1f7a46'}
 async function vcToggle(){if(!VC.on){try{VC.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){toast('🎤 mic blocked');return}VC.on=true;VC.muted=false;send({t:'voice',on:true});vcSync()}
  else if(!VC.muted){VC.muted=true;VC.stream.getAudioTracks().forEach(t=>t.enabled=false)}
@@ -253,4 +254,14 @@ function vcSync(){vcBtn();if(!VC.on||!st)return;const myId=st.you.id;
 async function vcMsg(m){if(!VC.on)return;const pc=await vcPeer(m.from,false);const d=m.data;try{
  if(d.d){await pc.setRemoteDescription(d.d);if(d.d.type==='offer'){const a=await pc.createAnswer();await pc.setLocalDescription(a);send({t:'rtc',to:m.from,data:{d:pc.localDescription}})}}
  else if(d.c)await pc.addIceCandidate(d.c)}catch(e){}}
+
+// ---- emoji -> inline SVG (no emoji font needed) ----
+const IC={check:'<path d="M4 12l5 5L20 6"/>',cross:'<path d="M6 6l12 12M18 6L6 18"/>',globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',palette:'<path d="M12 3a9 9 0 100 18c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3 3 0 003-3c0-5-4-11-8-11z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="11" r="1"/>',chart:'<path d="M5 20V10M12 20V4M19 20v-7"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',pad:'<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="16" cy="11.5" r=".8"/><circle cx="18.5" cy="13.5" r=".8"/>',pencil:'<path d="M4 20l1-5L16 4l4 4L9 19z"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="M16 16l5 5"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',mute:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>',hourglass:'<path d="M6 3h12M6 21h12M7 3c0 6 5 6 5 9s-5 3-5 9M17 3c0 6-5 6-5 9s5 3 5 9"/>',bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',mega:'<path d="M3 10v4h4l8 5V5L7 10z"/><path d="M18 9a4 4 0 010 6"/>',star:'<path d="M12 3l2.5 6 6.5.5-5 4.3 1.6 6.4L12 16.8 6.4 20.2 8 13.8 3 9.5 9.5 9z"/>',trophy:'<path d="M7 4h10v5a5 5 0 01-10 0zM7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3M12 14v4M8 21h8"/>',crown:'<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>',vote:'<rect x="4" y="10" width="16" height="10" rx="2"/><path d="M9 10V5h6v5"/>',arrow:'<path d="M4 12h14M13 6l6 6-6 6"/>',cards:'<rect x="5" y="3" width="12" height="17" rx="2"/><path d="M19 6l2 13-3 1"/>',undo:'<path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10"/>',bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/>',face:'<circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r=".8"/><circle cx="15" cy="10" r=".8"/><path d="M8 15c2 2 6 2 8 0"/>',flame:'<path d="M12 3c1 4 5 5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 2 2 2 0-3-1-5 1-8z"/>',robot:'<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13v1M15 13v1M9 17h6"/>'};
+const EM={'✅':'check','✔':'check','❌':'cross','⛔':'cross','🌐':'globe','🔒':'lock','🎨':'palette','📊':'chart','⚙':'gear','🎮':'pad','✏':'pencil','🔍':'search','👀':'search','🎤':'mic','🎙':'mic','🔇':'mute','⏳':'hourglass','⚡':'bolt','📣':'mega','✨':'star','🎉':'star','🏆':'trophy','👑':'crown','🗳':'vote','👉':'arrow','🃏':'cards','🎭':'cards','↩':'undo','💡':'bulb','😂':'face','😱':'face','🤔':'face','🔥':'flame','🤖':'robot'};
+const EMRE=new RegExp('('+Object.keys(EM).join('|')+')\ufe0f?','g');
+function svgIcon(n){return `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="1.15em" height="1.15em" style="vertical-align:-.2em">${IC[n]}</svg>`}
+function emojiFix(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>(EMRE.lastIndex=0,EMRE.test(n.nodeValue))&&!/^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(n.parentNode.nodeName)?1:2});const L=[];while(w.nextNode())L.push(w.currentNode);
+ for(const n of L){const sp=document.createElement('span');sp.innerHTML=n.nodeValue.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(EMRE,(m,e)=>svgIcon(EM[e]));n.replaceWith(sp)}}
+let efT;new MutationObserver(()=>{clearTimeout(efT);efT=setTimeout(()=>emojiFix(document.body),0)}).observe(document.body,{childList:true,subtree:true,characterData:true});
+setTimeout(()=>emojiFix(document.body),0);
 </script></body></html>
