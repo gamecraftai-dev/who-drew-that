@@ -31,6 +31,24 @@ const W = [
 ["Animal","حيوان","Horse","حصان","People ride it","يركبه الناس",["Sleeps standing up","Has hooves","Runs fast"],["ينام واقفا","له حوافر","يركض بسرعة"]],
 ["Nature","طبيعة","Volcano","بركان","It is dangerous","خطير",["It erupts lava","It is a mountain","It has a crater"],["يقذف الحمم","جبل","له فوهة"]],
 ["Nature","طبيعة","Rainbow","قوس قزح","You see it after something","تراه بعد شيء",["Seven colors","Appears after rain","It is an arc"],["سبعة ألوان","يظهر بعد المطر","على شكل قوس"]]
+["City","مدينة","Paris","باريس","It is a famous city","مدينة مشهورة",["It has a famous iron tower","A river runs through it","It is the capital of France"],["فيها برج حديدي مشهور","يمر بها نهر","عاصمة فرنسا"]],
+["City","مدينة","Cairo","القاهرة","It is a big old city","مدينة كبيرة وقديمة",["It is near the pyramids of Giza","The Nile runs through it","It is the capital of Egypt"],["قريبة من أهرامات الجيزة","يمر بها نهر النيل","عاصمة مصر"]],
+["City","مدينة","Marrakech","مراكش","It is a warm city","مدينة دافئة",["It has a famous square called Jemaa el-Fna","Its old walls are reddish","It is in Morocco"],["فيها ساحة جامع الفنا","أسوارها القديمة حمراء","في المغرب"]],
+["City","مدينة","Tokyo","طوكيو","It is a huge city","مدينة ضخمة",["It is the capital of Japan","It has a very busy train system","Cherry blossoms are loved there"],["عاصمة اليابان","فيها شبكة قطارات مزدحمة جدا","يحبون فيها أزهار الكرز"]],
+["City","مدينة","Venice","البندقية","It is a watery city","مدينة مائية",["It has canals instead of streets","People travel by boat there","It is in Italy"],["فيها قنوات بدل الشوارع","الناس يتنقلون بالقوارب","في إيطاليا"]],
+["City","مدينة","Mecca","مكة","It is a holy city","مدينة مقدسة",["It has the Kaaba","Millions visit every year","It is in Saudi Arabia"],["فيها الكعبة","يزورها الملايين كل سنة","في السعودية"]],
+["Object","شيء","Umbrella","مظلة","You use it outside","تستعمله في الخارج",["It is used when it rains","It can be folded","Some are used against the sun"],["يستعمل عند المطر","يمكن طيه","بعضها يستعمل ضد الشمس"]],
+["Object","شيء","Clock","ساعة","It is on many walls","موجود على جدران كثيرة",["It has hands or digits","It shows time","It ticks"],["لها عقارب أو أرقام","تظهر الوقت","تصدر صوت تك"]],
+["Object","شيء","Key","مفتاح","It is small and metal","صغير ومعدني",["It opens locks","It is often kept on a ring","It has teeth"],["يفتح الأقفال","يوضع غالبا في حلقة","له أسنان"]],
+["Object","شيء","Bicycle","دراجة","It has wheels","لها عجلات",["It has two wheels","You pedal it","It has a chain"],["لها عجلتان","تدفعها بالدواسات","فيها سلسلة"]],
+["Food","طعام","Couscous","كسكس","It is a famous dish","طبق مشهور",["It is made from steamed semolina","It is often eaten on Fridays in Morocco","It is served with vegetables"],["يصنع من السميد المبخر","يؤكل غالبا يوم الجمعة في المغرب","يقدم مع الخضار"]],
+["Food","طعام","Watermelon","بطيخ","It is a summer fruit","فاكهة صيف",["It is mostly water","It has a green rind","Its inside is red or pink"],["معظمه ماء","قشرته خضراء","داخله أحمر أو وردي"]],
+["Food","طعام","Bread","خبز","People eat it daily","يأكله الناس يوميا",["It is baked in an oven","It is made from flour","It rises with yeast"],["يخبز في الفرن","يصنع من الدقيق","ينتفخ بالخميرة"]],
+["Food","طعام","Tea","شاي","It is a drink","مشروب",["It is often served hot","It comes from leaves","Mint tea is loved in Morocco"],["يقدم غالبا ساخنا","يأتي من أوراق","شاي النعناع محبوب في المغرب"]],
+["Place","مكان","Beach","شاطئ","It is outdoors","في الخارج",["It has sand","It is next to the sea","People swim there"],["فيه رمل","بجانب البحر","يسبح الناس فيه"]],
+["Place","مكان","Library","مكتبة","It is quiet","هادئة",["It is full of books","You can borrow things","People read there"],["مليئة بالكتب","يمكن الاستعارة منها","يقرأ الناس فيها"]],
+["Place","مكان","Mosque","مسجد","It is a holy building","مبنى مقدس",["It has a minaret","People pray there","It has a prayer hall"],["فيه مئذنة","يصلي الناس فيه","فيه قاعة صلاة"]],
+["Place","مكان","Airport","مطار","It is busy","مزدحم",["Planes land there","It has security checks","People wait with luggage"],["تهبط فيه الطائرات","فيه تفتيش أمني","ينتظر الناس مع حقائبهم"]],
 ];
 const BAD = ["fuck","shit","bitch","sex","porn","dick","nigg","cunt","asshole","زب","كس","شرموط","عاهر","قحب","نيك","منيك","زمل"];
 function clean(s){ s=String(s||"").slice(0,80); let l=s.toLowerCase(); for(const b of BAD){ if(l.includes(b)) return null; } return s; }
