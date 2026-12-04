@@ -38,6 +38,11 @@ canvas#cv{background:#fffdf5;border-radius:14px;width:100%;touch-action:none;dis
 .pulse{animation:pl 1s infinite}@keyframes pl{50%{opacity:.5}}
 .toast{position:fixed;top:10px;left:50%;transform:translateX(-50%);background:var(--red);padding:10px 16px;border-radius:12px;z-index:9;font-weight:700}
 .phr{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.phr button{white-space:nowrap;padding:8px 12px;min-height:38px;font-size:13px}
+button{border:0;border-radius:14px;font-weight:700;box-shadow:0 5px 0 #0007,inset 0 1px 0 #fff3;transition:transform .08s,box-shadow .08s}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 #0007,inset 0 1px 0 #fff3}
+button.p{box-shadow:0 5px 0 #4b1a8f,0 8px 18px #7c3aed55,inset 0 1px 0 #fff5}button.p:active{box-shadow:0 1px 0 #4b1a8f}
+.card{backdrop-filter:blur(6px);box-shadow:0 10px 30px #0008,inset 0 1px 0 #fff1}
+select{background:#110c20;color:#eee;border:1px solid #3a2a66;border-radius:12px;padding:12px;font-size:16px;width:100%}
 </style></head><body><div id="app"></div>
 <script>
 const T={en:{title:"Who Drew",title2:"That?",name:"Your name",create:"Create room",join:"Join with code",code:"Room code",quick:"Quick join",settings:"Settings",shop:"Skins",back:"Back",lang:"Language",sfx:"Sound effects",music:"Music",vib:"Vibration",notif:"Notifications",gfx:"Graphics",low:"Low",med:"Medium",high:"High",privacy:"Account & privacy: no account needed. Only your name and stats are stored on this phone.",devch:"Developer Channel",more:"More Games",lobby:"Lobby",room:"Room",players:"Players",start:"Start game",need:"Need 4 to 6 players",waiting:"Waiting for host...",drawT:"Draw timer",discT:"Discussion timer",rounds:"Drawing rounds",hint:"Hint for Imposter",category:"Category",all:"All",you:"You are",insider:"INSIDER",imposter:"IMPOSTER",subject:"Subject",secret:"Secret cards",catl:"Category",hintl:"Hint",reveal:"Role reveal",turn:"Turn",yourturn:"YOUR TURN: draw one part!",drawing:"is drawing",undo:"Undo",size:"Size",disc:"Discussion",ready:"Ready to vote",accuse:"Accuse",vote:"Vote for the Imposter",voted:"Vote sent",runoff:"Runoff vote",defense:"Defense",defmsg:"Explain your drawing and what you thought it was",send:"Send",done:"Done",guess:"Imposter: guess the subject!",guessph:"Your guess",result:"Result",caught:"Imposter caught! Insiders win",fooled:"The Imposter wins!",stolen:"...but the Imposter guessed it!",tie:"Tie. Nobody was removed.",wasimp:"The Imposter was",subj:"The subject was",know:"Did you know?",next:"Next round",leave:"Leave",score:"Score",chat:"Say something",report:"Report",mute:"Mute",muted:"muted",err:{full:"Room is full",started:"Game already started",name:"Pick a clean name",noroom:"Room not found",norejoin:"Can't rejoin",need4:"Need at least 4 players"},conn:"Connecting...",reconn:"Reconnecting...",phr:["I think it's X","Who drew that?","Suspicious!","Not me","Show more","Vote him","Agree","Sure?"],stats:"Stats",wins:"Wins as Imposter / Insider",daily:"Daily challenge",dailyt:"Win a game as Imposter",ach:"Achievements",unlocked:"unlocked",skinhint:"Pick your avatar frame and color",credit:"Free art needs credits. See Assets page.",host:"Host",accuses:"accuses",mask:"Mask",leaderboard:"Leaderboard"},
@@ -51,7 +56,7 @@ const save=()=>localStorage.wdt=JSON.stringify(S);
 const t=k=>T[S.lang][k]??T.en[k];const tl=o=>o?(o[S.lang]??o.en):'';
 const DEV_CH='https://www.instagram.com/game_craft_ai/',DEV_SITE='https://gamecraftai.neocities.org/';
 document.body.classList.toggle('low',S.gfx==='low');
-const app=document.getElementById('app');let ws,st=null,me=null,screen='home',chatLog=[],connTries=0,clockOff=0,wantRejoin=null,toastT;
+const VC={on:false,muted:false,stream:null,pcs:{},ice:null,audio:{}};const app=document.getElementById('app');let ws,st=null,me=null,screen='home',chatLog=[],connTries=0,clockOff=0,wantRejoin=null,toastT;
 let pendingMsg=null,cv,cx,drawing=false,curColor=0,curSize=6,strokes=[],lastPts=[],acc=[];
 function dir(){document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';document.documentElement.lang=S.lang}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -69,24 +74,31 @@ ws.onmessage=e=>onMsg(JSON.parse(e.data));
 ws.onclose=()=>{setTimeout(connect,Math.min(4000,500*++connTries));render()}}
 function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));else{pendingMsg=o;}}
 setInterval(()=>{if(ws&&ws.readyState===1)send({t:'ping'})},20000);
+let GEO=[],AF={};fetch('/geo/index.json').then(r=>r.json()).then(j=>{GEO=j;if(!AUTH&&authMode==='signup')renderAuth()}).catch(()=>{});
+let dn;const cname=g=>{try{dn=dn||new Intl.DisplayNames([S.lang],{type:'region'});return dn.of(g[0])||g[1]}catch(e){return g[1]}};
+async function loadCities(cc){const el=document.getElementById('ac');if(!cc||!el)return;el.disabled=true;try{const l=await (await fetch('/geo/'+cc+'.json')).json();el.innerHTML=`<option value="">${at('city')}</option>`+l.map(n=>`<option>${esc(n)}</option>`).join('');el.disabled=false;if(AF.c)el.value=AF.c}catch(e){}}
 let AUTH=null,authMode=localStorage.wdtAcct?'login':'signup',authErr='';
-const AT={en:{profile:'Create your profile',login:'Log in',user:'Username',city:'City',country:'Country',age:'Age',pass:'Password',pass2:'Confirm password',go:'Save profile',have:'I already have an account',newacc:'Create new account',goin:'Log in',baduser:'Username: 3+ letters/numbers',badpass:'Password: 6+ characters',taken:'Username taken',nouser:'No such user',badlogin:'Wrong username or password',slow:'Too many tries, wait a minute',mismatch:'Passwords do not match',needlogin:'Log in first',setpass:'Now set a password so you can log back in later'},ar:{profile:'أنشئ ملفك الشخصي',login:'تسجيل الدخول',user:'اسم المستخدم',city:'المدينة',country:'الدولة',age:'العمر',pass:'كلمة المرور',pass2:'تأكيد كلمة المرور',go:'حفظ الملف',have:'لدي حساب بالفعل',newacc:'إنشاء حساب جديد',goin:'دخول',baduser:'اسم المستخدم: 3 أحرف أو أرقام على الأقل',badpass:'كلمة المرور: 6 أحرف على الأقل',taken:'الاسم مستخدم',nouser:'المستخدم غير موجود',badlogin:'اسم المستخدم أو كلمة المرور خاطئة',slow:'محاولات كثيرة، انتظر دقيقة',mismatch:'كلمتا المرور غير متطابقتين',needlogin:'سجّل الدخول أولا',setpass:'الآن اختر كلمة مرور لتتمكن من الدخول لاحقا'}};
+const AT={en:{profile:'Create your profile',login:'Log in',user:'Username',city:'City',country:'Country',age:'Age',pass:'Password',pass2:'Confirm password',go:'Save profile',have:'I already have an account',newacc:'Create new account',goin:'Log in',baduser:'Username: 3+ letters/numbers',badpass:'Password: 6+ characters',taken:'Username already taken',nouser:'No such user',badlogin:'Wrong username or password',slow:'Too many tries, wait a minute',mismatch:'Passwords do not match',needloc:'Pick country and city',needlogin:'Log in first',setpass:'Now set a password so you can log back in later'},ar:{profile:'أنشئ ملفك الشخصي',login:'تسجيل الدخول',user:'اسم المستخدم',city:'المدينة',country:'الدولة',age:'العمر',pass:'كلمة المرور',pass2:'تأكيد كلمة المرور',go:'حفظ الملف',have:'لدي حساب بالفعل',newacc:'إنشاء حساب جديد',goin:'دخول',baduser:'اسم المستخدم: 3 أحرف أو أرقام على الأقل',badpass:'كلمة المرور: 6 أحرف على الأقل',taken:'اسم المستخدم مأخوذ بالفعل',nouser:'المستخدم غير موجود',badlogin:'اسم المستخدم أو كلمة المرور خاطئة',slow:'محاولات كثيرة، انتظر دقيقة',mismatch:'كلمتا المرور غير متطابقتين',needloc:'اختر الدولة والمدينة',needlogin:'سجّل الدخول أولا',setpass:'الآن اختر كلمة مرور لتتمكن من الدخول لاحقا'}};
 const at=k=>(AT[S.lang]||AT.en)[k]||AT.en[k]||k;
 function renderAuth(){const su=authMode==='signup';
  app.innerHTML=`${head()}<div class="card col"><h2>${su?at('profile'):at('login')}</h2><input id="au" maxlength="16" autocomplete="username" placeholder="${at('user')}" value="${esc(localStorage.wdtUser||'')}">
- ${su?`<div class="row"><input id="ac" maxlength="30" placeholder="${at('city')}"><input id="ao" maxlength="30" placeholder="${at('country')}"></div><input id="aa" type="number" inputmode="numeric" min="5" max="99" placeholder="${at('age')}"><div class="dim">${at('setpass')}</div>`:''}
+ <div id="aum" class="dim" style="min-height:18px"></div>${su?`<select id="ao"><option value="">${at('country')}</option>${GEO.map(g=>`<option value="${g[0]}">${esc(cname(g))}</option>`).join('')}</select><select id="ac" disabled><option value="">${at('city')}</option></select><input id="aa" type="number" inputmode="numeric" min="5" max="99" placeholder="${at('age')}"><div class="dim">${at('setpass')}</div>`:''}
  <input id="ap" type="password" autocomplete="${su?'new-password':'current-password'}" placeholder="${at('pass')}">${su?`<input id="ap2" type="password" autocomplete="new-password" placeholder="${at('pass2')}">`:''}
  <div class="c" style="color:#ff6b81">${authErr}</div><button class="p" id="ago">${su?at('go'):at('goin')}</button><button id="asw">${su?at('have'):at('newacc')}</button></div>`;
+ if(su){const o=document.getElementById('ao');o.value=AF.o||'';if(AF.o)loadCities(AF.o);o.onchange=async()=>{AF.o=o.value;AF.c='';await loadCities(o.value)};document.getElementById('ac').onchange=e=>{AF.c=e.target.value};
+  const au=document.getElementById('au');let ut;au.oninput=()=>{clearTimeout(ut);const v=au.value.trim(),m=document.getElementById('aum');if(v.length<3){m.textContent='';return}ut=setTimeout(async()=>{try{const r=await (await fetch('/u/'+encodeURIComponent(v))).json();if(au.value.trim()!==v)return;m.textContent=r.free?'✅ OK':'❌ '+at('taken');m.style.color=r.free?'#5ee08a':'#ff6b81'}catch(e){}},350)}}
  document.getElementById('asw').onclick=()=>{authMode=su?'login':'signup';authErr='';renderAuth()};
  document.getElementById('ago').onclick=()=>{const g=i=>document.getElementById(i)?document.getElementById(i).value:'';const user=g('au').trim(),pass=g('ap');
   if(su&&pass!==g('ap2')){authErr=at('mismatch');return renderAuth()}localStorage.wdtUser=user;authErr='';
-  send(su?{t:'signup',user,pass,city:g('ac'),country:g('ao'),age:+g('aa'),av:S.av}:{t:'login',user,pass})}}
+  if(su&&(!g('ao')||!g('ac'))){authErr=at('needloc');return renderAuth()}
+  send(su?{t:'signup',user,pass,city:g('ac'),country:cname(GEO.find(x=>x[0]===g('ao'))||['','']),age:+g('aa'),av:S.av}:{t:'login',user,pass})}}
 function onMsg(m){
+ if(m.t==='rtc')return vcMsg(m);
  if(m.t==='authok'){AUTH=m.profile;S.name=m.profile.user;localStorage.wdtAcct=1;localStorage.wdtAT=m.tok;localStorage.wdtUser=m.profile.user;save();authErr='';return render()}
  if(m.t==='autherr'){if(m.m==='badlogin'&&localStorage.wdtAT&&!AUTH){delete localStorage.wdtAT}authErr=at(m.m);return render()}
  if(m.t==='joined'){me=m.id;localStorage.wdtTok=m.token;sessionStorage.wdtTok=m.token;wantRejoin=true}
  else if(m.t==='err'){toast(t('err')[m.m]||m.m);if(m.m==='norejoin'){st=null;me=null;wantRejoin=null;localStorage.removeItem('wdtTok');sessionStorage.removeItem('wdtTok');screen='home';render()}}
- else if(m.t==='state'){const prev=st;clockOff=m.now-Date.now();st=m;screen='game';
+ else if(m.t==='state'){const prev=st;clockOff=m.now-Date.now();st=m;screen='game';setTimeout(vcSync,50);
   if(!prev||prev.phase!==m.phase){phaseEnter(prev,m)}
   if(m.phase==='draw'&&prev&&prev.turn&&prev.turn.i!==m.turn.i){strokes=strokes.filter(s=>s.keep);}
   if(m.phase==='lobby'&&prev&&prev.phase!=='lobby'){chatLog=[]}
@@ -101,15 +113,16 @@ function phaseEnter(prev,m){
  if(m.phase==='draw'&&m.turn.drawer===me)vib([100,60,100]);
  if(m.phase==='result'){const imp=m.result.imposter===me,win=imp?m.result.impWin:!m.result.impWin;stinger(win?'win':'lose');vib(win?[80,40,80]:300);S.games++;if(imp&&m.result.impWin){S.wi++;S.dayWin=S.dayKey}if(!imp&&!m.result.impWin)S.wn++;if(win)unlock(imp?'bluff':'detective');if(S.games>=1)unlock('first');save()}}
 function unlock(k){if(!S.ach[k]){S.ach[k]=1;save()}}
-function render(){dir();if(!AUTH)return renderAuth();if(screen==='game'&&st){return renderGame()}
- if(screen==='settings')return renderSettings();if(screen==='shop')return renderShop();if(screen==='stats')return renderStats();renderHome()}
+function render(){dir();if(!st&&VC.on){VC.on=false;Object.values(VC.pcs).forEach(p=>p.close());VC.pcs={};Object.values(VC.audio).forEach(a=>a.remove());VC.audio={};try{VC.stream.getTracks().forEach(t=>t.stop())}catch(e){}}setTimeout(vcBtn,0);if(!AUTH)return renderAuth();if(screen==='game'&&st){return renderGame()}
+ if(screen==='pubset')return renderPubSet();if(screen==='settings')return renderSettings();if(screen==='shop')return renderShop();if(screen==='stats')return renderStats();renderHome()}
 function head(){return `<h1>${t('title')} <span>${t('title2')}</span></h1>`}
 function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  app.innerHTML=`${head()}<div class="card col">${avatar(S.av,S.frame,64).replace('class="av"','class="av" style="margin:auto"')}<div class="c dim">${ws&&ws.readyState===1?'':'⏳ '+t('conn')}</div>
  <input id="nm" maxlength="14" placeholder="${t('name')}" value="${esc(S.name)}">
  <div class="pl" id="avs" style="justify-content:center">${AVC.map((c,i)=>`<span data-i="${i}" style="opacity:${i===S.av?1:.45}">${avatar(i,i===S.av?S.frame:0,34)}</span>`).join('')}</div></div>
- <button class="p" id="quick">⚡ ${t('quick')}</button><button id="create">➕ ${t('create')}</button>
+ <button class="p" id="quick">⚡ ${t('quick')}</button><button id="create">🔒 ${t('create')}</button><button id="pub">🌐 ${at2('pubc')}</button>
  <div class="row"><input id="cd" inputmode="numeric" maxlength="4" placeholder="${t('code')}"><button id="join">${t('join')}</button></div>
+ <div id="rl">${roomsHtml()}</div>
  <div class="row"><button id="bs">🎨 ${t('shop')}</button><button id="bt">📊 ${t('stats')}</button><button id="bg">⚙ ${t('settings')}</button></div>
  <div class="dim c">${t('daily')}: ${t('dailyt')} ${S.dayWin===dk?'✅':''}</div>`;
  const nm=()=>{S.name=document.getElementById('nm').value.trim();save();return S.name};
@@ -117,8 +130,22 @@ function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  const need=()=>{const n=nm();if(!n){toast(t('err').name);return null}music();return n};
  document.getElementById('quick').onclick=()=>{const n=need();if(n)send({t:'quick',name:n,av:S.av,fr:S.frame})};
  document.getElementById('create').onclick=()=>{const n=need();if(n)send({t:'create',name:n,av:S.av})};
+ document.getElementById('pub').onclick=()=>{screen='pubset';render()};
+ document.querySelectorAll('[data-jc]').forEach(b=>b.onclick=()=>{if(need())send({t:'join',code:b.dataset.jc,name:S.name,av:S.av})});
  document.getElementById('join').onclick=()=>{const n=need();if(n)send({t:'join',code:document.getElementById('cd').value.trim(),name:n,av:S.av})};
  document.getElementById('bg').onclick=()=>{nm();screen='settings';render()};document.getElementById('bs').onclick=()=>{nm();screen='shop';render()};document.getElementById('bt').onclick=()=>{nm();screen='stats';render()}}
+const AT2={en:{pubc:'Create public room',pubt:'Public room settings',players:'Max players',openr:'Open public rooms',none:'No open rooms right now',joinb:'Join',newroom:'Public room open! Code',mk:'Create & announce'},ar:{pubc:'إنشاء غرفة عامة',pubt:'إعدادات الغرفة العامة',players:'أقصى عدد لاعبين',openr:'الغرف العامة المفتوحة',none:'لا توجد غرف مفتوحة الآن',joinb:'انضم',newroom:'غرفة عامة مفتوحة! الرمز',mk:'إنشاء وإعلان'}};
+const at2=k=>(AT2[S.lang]||AT2.en)[k]||AT2.en[k];
+let ROOMS=[],seenRooms=new Set(),firstPoll=true;
+function roomsHtml(){return `<div class="card col"><b>🌐 ${at2('openr')}</b>${ROOMS.length?ROOMS.map(r=>`<div class="row"><span class="grow">#${r.code} · ${esc(r.host||'')} · ${r.n}/${r.max}</span><button data-jc="${r.code}" style="width:auto">${at2('joinb')}</button></div>`).join(''):`<div class="dim c">${at2('none')}</div>`}</div>`}
+async function pollRooms(){try{const r=await (await fetch('/rooms',{cache:'no-store'})).json();ROOMS=r;
+ for(const x of r){if(!seenRooms.has(x.code)){seenRooms.add(x.code);if(!firstPoll&&!st&&x.host!==S.name){const msg=at2('newroom')+' '+x.code;toast(msg);vib(80);try{if(window.Android&&Android.notify)Android.notify('Who Drew That?',msg);else if(window.Notification&&Notification.permission==='granted')new Notification('Who Drew That?',{body:msg})}catch(e){}}}}
+ firstPoll=false;if(screen==='home'&&!st&&AUTH&&document.getElementById('rl')){document.getElementById('rl').innerHTML=roomsHtml();document.querySelectorAll('[data-jc]').forEach(b=>b.onclick=()=>send({t:'join',code:b.dataset.jc,name:S.name,av:S.av}))}}catch(e){}}
+setInterval(pollRooms,12000);setTimeout(pollRooms,1500);
+let PS={maxP:6,drawSecs:20,discSecs:180};
+function renderPubSet(){app.innerHTML=`<h2>🌐 ${at2('pubt')}</h2><div class="card col grow"><label>${at2('players')}: <b id="v0">${PS.maxP}</b><input type="range" id="p0" min="4" max="6" value="${PS.maxP}"></label><label>${t('drawT')}: <b id="v1">${PS.drawSecs}</b>s<input type="range" id="p1" min="10" max="40" step="5" value="${PS.drawSecs}"></label><label>${t('discT')}: <b id="v2">${PS.discSecs}</b>s<input type="range" id="p2" min="60" max="300" step="30" value="${PS.discSecs}"></label></div><button class="p" id="pmk">${at2('mk')}</button><button id="bk">${t('back')}</button>`;
+ [['p0','maxP','v0'],['p1','drawSecs','v1'],['p2','discSecs','v2']].forEach(([i,k,v])=>document.getElementById(i).oninput=e=>{PS[k]=+e.target.value;document.getElementById(v).textContent=PS[k]});
+ document.getElementById('bk').onclick=()=>{screen='home';render()};document.getElementById('pmk').onclick=()=>send({t:'create',name:S.name,av:S.av,listed:1,...PS})}
 function renderSettings(){app.innerHTML=`<h2>⚙ ${t('settings')}</h2><div class="card col grow" style="overflow:auto">
  <label>${t('lang')}<select id="lg"><option value="en">English</option><option value="ar">العربية</option></select></label>
  <label>${t('sfx')} <input type="range" id="sfx" min="0" max="100" value="${S.sfx}"></label><label>${t('music')} <input type="range" id="mu" min="0" max="100" value="${S.music}"></label>
@@ -204,4 +231,26 @@ setInterval(()=>{if(!st||!st.ends)return;const s=secLeft(),tm=document.getElemen
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))connect()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 dir();connect();render();
+
+// ---- voice chat (WebRTC mesh, free STUN) ----
+
+async function vcIce(){if(!VC.ice){try{VC.ice=await (await fetch('/ice')).json()}catch(e){VC.ice=[{urls:'stun:stun.l.google.com:19302'}]}}return VC.ice}
+function vcBtn(){let b=document.getElementById('vcb');if(!st){if(b)b.remove();return}
+ if(!b){b=document.createElement('button');b.id='vcb';b.style.cssText='position:fixed;right:10px;bottom:10px;z-index:50;width:52px;height:52px;border-radius:26px;font-size:22px;padding:0;box-shadow:0 4px 0 #000a';b.onclick=vcToggle;document.body.appendChild(b)}
+ b.textContent=!VC.on?'🎤':VC.muted?'🔇':'🎙️';b.style.background=!VC.on?'':VC.muted?'#6b2030':'#1f7a46'}
+async function vcToggle(){if(!VC.on){try{VC.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){toast('🎤 mic blocked');return}VC.on=true;VC.muted=false;send({t:'voice',on:true});vcSync()}
+ else if(!VC.muted){VC.muted=true;VC.stream.getAudioTracks().forEach(t=>t.enabled=false)}
+ else{VC.muted=false;VC.stream.getAudioTracks().forEach(t=>t.enabled=true)}vcBtn()}
+async function vcPeer(id,init){if(VC.pcs[id])return VC.pcs[id];const pc=new RTCPeerConnection({iceServers:await vcIce()});VC.pcs[id]=pc;
+ VC.stream.getTracks().forEach(t=>pc.addTrack(t,VC.stream));
+ pc.onicecandidate=e=>{if(e.candidate)send({t:'rtc',to:id,data:{c:e.candidate}})};
+ pc.ontrack=e=>{let a=VC.audio[id];if(!a){a=document.createElement('audio');a.autoplay=true;a.playsInline=true;document.body.appendChild(a);VC.audio[id]=a}a.srcObject=e.streams[0];a.play().catch(()=>{})};
+ pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)){delete VC.pcs[id]}};
+ if(init){const o=await pc.createOffer();await pc.setLocalDescription(o);send({t:'rtc',to:id,data:{d:pc.localDescription}})}return pc}
+function vcSync(){vcBtn();if(!VC.on||!st)return;const myId=st.you.id;
+ for(const p of st.players){if(p.id===myId||p.bot||!p.voice||!p.conn)continue;if(!VC.pcs[p.id]&&myId<p.id)vcPeer(p.id,true)}
+ for(const id of Object.keys(VC.pcs)){const p=st.players.find(x=>x.id===id);if(!p||!p.conn){VC.pcs[id].close();delete VC.pcs[id];if(VC.audio[id]){VC.audio[id].remove();delete VC.audio[id]}}}}
+async function vcMsg(m){if(!VC.on)return;const pc=await vcPeer(m.from,false);const d=m.data;try{
+ if(d.d){await pc.setRemoteDescription(d.d);if(d.d.type==='offer'){const a=await pc.createAnswer();await pc.setLocalDescription(a);send({t:'rtc',to:m.from,data:{d:pc.localDescription}})}}
+ else if(d.c)await pc.addIceCandidate(d.c)}catch(e){}}
 </script></body></html>

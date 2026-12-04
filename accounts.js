@@ -36,5 +36,6 @@ function login(o) {
   const tok = crypto.randomBytes(24).toString('hex'); a.tokens = (a.tokens || []).slice(-4).concat(crypto.createHash('sha256').update(tok).digest('hex')); save(); return { acct: a, tok };
 }
 function byToken(user, tok) { const a = db[key(user)]; if (!a || !tok) return null; const t = crypto.createHash('sha256').update(String(tok)).digest('hex'); return (a.tokens || []).includes(t) ? a : null; }
+const exists = u => !!db[key(u)];
 const pub = a => ({ user: a.user, city: a.city, country: a.country, age: a.age });
-module.exports = { load, signup, login, byToken, pub };
+module.exports = { exists, load, signup, login, byToken, pub };
