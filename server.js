@@ -203,6 +203,20 @@ function handle(ws, m) {
     ws.admN = (ws.admN || []).filter(x => now() - x < 60000); if (ws.admN.length >= 6) return send(ws, { t: 'adminres', ok: false, m: 'slow' }); ws.admN.push(now());
     if (!adm || !good) { console.log('ADMIN denied', ws.acct && A.key(ws.acct.user)); return send(ws, { t: 'adminres', ok: false, m: 'denied' }); }
     const u = String(m.user || '').slice(0, 20); const o = {}; if (m.vip !== undefined) o.vip = !!m.vip; o.coins = m.coins | 0; o.cards = m.cards | 0; const res = A.grant(u, o); console.log('ADMIN', A.key(ws.acct.user), 'to', A.key(u), JSON.stringify(o), !!res); return send(ws, { t: 'adminres', ok: !!res, user: u, res }); }
+  if (m.t === 'usercheck' || m.t === 'admgift') { const adm = isAdm(ws.acct && ws.acct.user); const pw = process.env.ADMIN_PASS || ''; const need = pw.length >= 6; const good = !need || (() => { try { const a = crypto.createHash('sha256').update(String(m.code || '')).digest(), b = crypto.createHash('sha256').update(pw).digest(); return crypto.timingSafeEqual(a, b); } catch { return false; } })();
+    ws.admN = (ws.admN || []).filter(x => now() - x < 60000); if (ws.admN.length >= 6) return send(ws, { t: m.t === 'usercheck' ? 'usercheckres' : 'giftres', ok: false, m: 'slow' }); ws.admN.push(now());
+    const rt = m.t === 'usercheck' ? 'usercheckres' : 'giftres';
+    if (!adm || !good) { console.log('GIFT denied', ws.acct && A.key(ws.acct.user)); return send(ws, { t: rt, ok: false, m: 'denied' }); }
+    const u = String(m.user || '').slice(0, 20).trim();
+    if (!A.exists(u)) return send(ws, { t: rt, ok: false, m: 'nouser', user: u });
+    if (m.t === 'usercheck') return send(ws, { t: 'usercheckres', ok: true, user: u });
+    const it = m.items || {}; const o = {};
+    if (it.vip) o.vip = true;
+    o.coins = Math.max(0, Math.min(100000, it.coins | 0)); o.cards = Math.max(0, Math.min(1000, it.cards | 0));
+    const pk = {}; for (const k of ['escape', 'skip', 'block']) { const q = Math.max(0, Math.min(99, (it[k] || 0) | 0)); if (q) pk[k] = q; }
+    if (Object.keys(pk).length) o.perks = pk;
+    if (!o.vip && !o.coins && !o.cards && !o.perks) return send(ws, { t: 'giftres', ok: false, m: 'empty', user: u });
+    const res = A.grant(u, o); console.log('GIFT', A.key(ws.acct.user), 'to', A.key(u), JSON.stringify(o), !!res); return send(ws, { t: 'giftres', ok: !!res, user: u, res }); }
   if (m.t === 'setpic') { if (!ws.acct) return; const v = A.setPic(ws.acct.user, m.data); if (!v) return send(ws, { t: 'autherr', m: 'badpic' }); send(ws, { t: 'picok', pv: v }); if (ws.ctx) broadcast(ws.ctx.r); return; }
   if (m.t === 'signup' || m.t === 'login' || m.t === 'resume') {
     const now0 = Date.now(); ws.authN = (ws.authN || []).filter(x => now0 - x < 60000); if (ws.authN.length >= 8) return send(ws, { t: 'autherr', m: 'slow' }); ws.authN.push(now0);
