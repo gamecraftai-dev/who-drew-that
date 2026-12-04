@@ -158,12 +158,13 @@ wss.on('connection', ws => {
 });
 function handle(ws, m) {
   if (m.t === 'ping') return send(ws, { t: 'pong' });
+  if (m.t === 'admin') { const adm = (process.env.ADMIN_USERS || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean); if (!ws.acct || !adm.includes(A.key(ws.acct.user))) return send(ws, { t: 'adminres', ok: false, m: 'denied' }); const u = String(m.user || '').slice(0, 20); const ok = A.setVip(u, m.op === 'grant'); console.log('ADMIN', A.key(ws.acct.user), m.op, A.key(u), ok); return send(ws, { t: 'adminres', ok, op: m.op, user: u }); }
   if (m.t === 'setpic') { if (!ws.acct) return; const v = A.setPic(ws.acct.user, m.data); if (!v) return send(ws, { t: 'autherr', m: 'badpic' }); send(ws, { t: 'picok', pv: v }); if (ws.ctx) broadcast(ws.ctx.r); return; }
   if (m.t === 'signup' || m.t === 'login' || m.t === 'resume') {
     const now0 = Date.now(); ws.authN = (ws.authN || []).filter(x => now0 - x < 60000); if (ws.authN.length >= 8) return send(ws, { t: 'autherr', m: 'slow' }); ws.authN.push(now0);
     let o; if (m.t === 'resume') { const a = A.byToken(m.user, m.tok); o = a ? { acct: a, tok: m.tok } : { err: 'badlogin' }; } else o = m.t === 'signup' ? A.signup(m) : A.login(m);
     if (o.err) return send(ws, { t: 'autherr', m: o.err });
-    ws.acct = o.acct; return send(ws, { t: 'authok', tok: o.tok, profile: A.pub(o.acct) });
+    ws.acct = o.acct; return send(ws, { t: 'authok', tok: o.tok, profile: { ...A.pub(o.acct), admin: (process.env.ADMIN_USERS || '').toLowerCase().split(',').map(x => x.trim()).includes(A.key(o.acct.user)) } });
   }
   if (['create', 'quick', 'join'].includes(m.t)) { if (!ws.acct) return send(ws, { t: 'autherr', m: 'needlogin' }); m.name = ws.acct.user; }
   if (m.t === 'create') { const r = makeRoom(false); r.isListed = !!m.listed; r.maxP = Math.max(4, Math.min(6, +m.maxP || 6)); if (m.drawSecs) r.settings.drawSecs = Math.max(10, Math.min(40, +m.drawSecs)); if (m.discSecs) r.settings.discSecs = Math.max(30, Math.min(300, +m.discSecs)); return join(ws, r, m.name, m.av); }

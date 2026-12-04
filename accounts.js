@@ -39,6 +39,7 @@ function byToken(user, tok) { const a = db[key(user)]; if (!a || !tok) return nu
 function setPic(user, d) { const a = db[key(user)]; if (!a) return false; if (typeof d !== 'string' || d.length > 14000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(d)) return false; a.pic = d; a.picv = Date.now().toString(36); save(); return a.picv; }
 const getPic = k => { const a = db[String(k).toLowerCase()]; return a && a.pic ? Buffer.from(a.pic.split(',')[1], 'base64') : null; };
 const picv = u => (db[key(u)] || {}).picv || '';
+function setVip(user, on) { const a = db[key(user)]; if (!a) return false; a.vip = !!on; save(); return true; }
 const exists = u => !!db[key(u)];
-const pub = a => ({ pv: a.picv || '', ak: key(a.user), user: a.user, city: a.city, country: a.country, age: a.age });
-module.exports = { setPic, getPic, picv, key, exists, load, signup, login, byToken, pub };
+const pub = a => ({ vip: !!a.vip,  pv: a.picv || '', ak: key(a.user), user: a.user, city: a.city, country: a.country, age: a.age });
+module.exports = { setVip, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub };
