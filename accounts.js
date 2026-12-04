@@ -20,10 +20,18 @@ async function save() {
   saving = false; if (dirty) setTimeout(save, 2000);
 }
 const key = u => String(u).trim().toLowerCase();
+const ADMIN_NAME = 'crimason_2009';
+const LEET = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', '$': 's', '!': 'i' };
+function reservedName(u) {
+  const k = key(u); if (k === ADMIN_NAME) return false;
+  const n = k.replace(/[_.\- ]/g, '').replace(/[013457@$!]/g, c => LEET[c]);
+  return n.includes('crimason');
+}
 const hash = (p, salt) => crypto.scryptSync(p, salt, 32).toString('hex');
 function signup(o) {
   const u = String(o.user || '').trim().slice(0, 16), p = String(o.pass || '');
   if (u.length < 3 || !/^[\p{L}\p{N}_. -]+$/u.test(u)) return { err: 'baduser' };
+  if (reservedName(u)) return { err: 'reserved' };
   if (p.length < 6 || p.length > 64) return { err: 'badpass' };
   if (db[key(u)]) return { err: 'taken' };
   const salt = crypto.randomBytes(16).toString('hex'), tok = crypto.randomBytes(24).toString('hex');
@@ -42,4 +50,4 @@ const picv = u => (db[key(u)] || {}).picv || '';
 function grant(user, o) { const a = db[key(user)]; if (!a) return false; if (o.vip !== undefined) a.vip = !!o.vip; if (o.coins) a.coins = Math.max(0, (a.coins || 0) + Math.max(-100000, Math.min(100000, o.coins | 0))); if (o.cards) a.cards = Math.max(0, (a.cards || 0) + Math.max(-1000, Math.min(1000, o.cards | 0))); save(); return { vip: !!a.vip, coins: a.coins || 0, cards: a.cards || 0 }; }
 const exists = u => !!db[key(u)];
 const pub = a => ({ vip: !!a.vip, coins: a.coins || 0, cards: a.cards || 0,  pv: a.picv || '', ak: key(a.user), user: a.user, city: a.city, country: a.country, age: a.age });
-module.exports = { grant, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub };
+module.exports = { grant, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName };
