@@ -75,4 +75,4 @@ const W = [
 ];
 const BAD = ["fuck","shit","bitch","sex","porn","dick","nigg","cunt","asshole","زب","كس","شرموط","عاهر","قحب","نيك","منيك","زمل"];
 function clean(s){ s=String(s||"").slice(0,80); let l=s.toLowerCase(); for(const b of BAD){ if(l.includes(b)) return null; } return s; }
-module.exports = { W, clean };
+const _exp = { W, clean }; if (typeof module !== 'undefined' && module.exports) module.exports = _exp; else { window.W = W; window.clean = clean; }

@@ -51,6 +51,7 @@ button.p{box-shadow:0 5px 0 #4b1a8f,0 8px 18px #7c3aed55,inset 0 1px 0 #fff5}but
 input[type=range]{accent-color:#a855f7}
 select{background:#110c20;color:#eee;border:1px solid #3a2a66;border-radius:12px;padding:12px;font-size:16px;width:100%}
 </style></head><body><div id="app"></div>
+<script src="/words.js"></script><script src="/engine.js"></script><script src="/offline.js"></script>
 <script>
 const T={en:{title:"Who Drew",title2:"That?",name:"Your name",create:"Create room",join:"Join with code",code:"Room code",quick:"Quick join",settings:"Settings",shop:"Skins",back:"Back",lang:"Language",sfx:"Sound effects",music:"Music",vib:"Vibration",notif:"Notifications",gfx:"Graphics",low:"Low",med:"Medium",high:"High",privacy:"Account & privacy: no account needed. Only your name and stats are stored on this phone.",devch:"Developer Channel",more:"More Games",lobby:"Lobby",room:"Room",players:"Players",start:"Start game",need:"Need 4 to 6 players",waiting:"Waiting for host...",drawT:"Draw timer",discT:"Discussion timer",rounds:"Drawing rounds",hint:"Hint for Imposter",category:"Category",all:"All",you:"You are",insider:"INSIDER",imposter:"IMPOSTER",subject:"Subject",secret:"Secret cards",catl:"Category",hintl:"Hint",reveal:"Role reveal",turn:"Turn",yourturn:"YOUR TURN: draw one part!",drawing:"is drawing",undo:"Undo",size:"Size",disc:"Discussion",ready:"Ready to vote",accuse:"Accuse",vote:"Vote for the Imposter",voted:"Vote sent",runoff:"Runoff vote",defense:"Defense",defmsg:"Explain your drawing and what you thought it was",send:"Send",done:"Done",guess:"Imposter: guess the subject!",guessph:"Your guess",result:"Result",caught:"Imposter caught! Insiders win",fooled:"The Imposter wins!",stolen:"...but the Imposter guessed it!",tie:"Tie. Nobody was removed.",wasimp:"The Imposter was",subj:"The subject was",know:"Did you know?",next:"Next round",leave:"Leave",score:"Score",chat:"Say something",report:"Report",mute:"Mute",muted:"muted",err:{full:"Room is full",started:"Game already started",name:"Pick a clean name",noroom:"Room not found",norejoin:"Can't rejoin",need4:"Need at least 4 players"},conn:"Connecting...",reconn:"Reconnecting...",phr:["I think it's X","Who drew that?","Suspicious!","Not me","Show more","Vote him","Agree","Sure?"],stats:"Stats",wins:"Wins as Imposter / Insider",daily:"Daily challenge",dailyt:"Win a game as Imposter",ach:"Achievements",unlocked:"unlocked",skinhint:"Pick your avatar frame and color",credit:"Free art needs credits. See Assets page.",host:"Host",accuses:"accuses",mask:"Mask",leaderboard:"Leaderboard",howto:"Instructions"},
 ar:{title:"من رسم",title2:"هذا؟",name:"اسمك",create:"إنشاء غرفة",join:"دخول بالرمز",code:"رمز الغرفة",quick:"دخول سريع",settings:"الإعدادات",shop:"الأشكال",back:"رجوع",lang:"اللغة",sfx:"المؤثرات",music:"الموسيقى",vib:"الاهتزاز",notif:"الإشعارات",gfx:"الرسوميات",low:"منخفضة",med:"متوسطة",high:"عالية",privacy:"الحساب والخصوصية: لا يلزم حساب. اسمك وإحصائياتك محفوظة على هاتفك فقط.",devch:"قناة المطور",more:"المزيد من الألعاب",lobby:"الانتظار",room:"غرفة",players:"اللاعبون",start:"ابدأ اللعبة",need:"يلزم من 4 إلى 6 لاعبين",waiting:"بانتظار المضيف...",drawT:"وقت الرسم",discT:"وقت النقاش",rounds:"جولات الرسم",hint:"تلميح للمحتال",category:"الفئة",all:"الكل",you:"أنت",insider:"مطلع",imposter:"محتال",subject:"الموضوع",secret:"بطاقات سرية",catl:"الفئة",hintl:"تلميح",reveal:"كشف الدور",turn:"الدور",yourturn:"دورك: ارسم جزءا واحدا!",drawing:"يرسم",undo:"تراجع",size:"الحجم",disc:"النقاش",ready:"جاهز للتصويت",accuse:"اتهام",vote:"صوّت على المحتال",voted:"تم التصويت",runoff:"جولة حسم",defense:"الدفاع",defmsg:"اشرح رسمتك وماذا ظننته",send:"إرسال",done:"تم",guess:"المحتال: خمّن الموضوع!",guessph:"تخمينك",result:"النتيجة",caught:"انكشف المحتال! فاز المطلعون",fooled:"فاز المحتال!",stolen:"...لكن المحتال خمّن الموضوع!",tie:"تعادل. لم يُقصَ أحد.",wasimp:"المحتال كان",subj:"الموضوع كان",know:"هل تعلم؟",next:"جولة جديدة",leave:"خروج",score:"النقاط",chat:"قل شيئا",report:"إبلاغ",mute:"كتم",muted:"مكتوم",err:{full:"الغرفة ممتلئة",started:"اللعبة بدأت",name:"اختر اسما لائقا",noroom:"الغرفة غير موجودة",norejoin:"تعذر الرجوع",need4:"يلزم 4 لاعبين على الأقل"},conn:"جار الاتصال...",reconn:"جار إعادة الاتصال...",phr:["أظنه X","من رسم هذا؟","مريب!","ليس أنا","أرِنا المزيد","صوتوا عليه","أوافق","متأكد؟"],stats:"الإحصائيات",wins:"الفوز كمحتال / كمطلع",daily:"تحدي اليوم",dailyt:"افز بجولة كمحتال",ach:"الإنجازات",unlocked:"مفتوح",skinhint:"اختر إطار ولون الصورة",credit:"الرسومات المجانية تحتاج ذكر المصدر.",host:"المضيف",accuses:"يتهم",mask:"قناع",leaderboard:"الترتيب",howto:"التعليمات"},
@@ -65,7 +66,8 @@ const save=()=>localStorage.wdt=JSON.stringify(S);
 const t=k=>T[S.lang][k]??T.en[k];const tl=o=>o?(o[S.lang]??o.en):'';
 const DEV_CH='https://www.instagram.com/game_craft_ai/',DEV_SITE='https://gamecraftai.neocities.org/';
 document.body.classList.toggle('low',S.gfx==='low');
-const VC={on:false,muted:false,stream:null,pcs:{},ice:null,audio:{}};const app=document.getElementById('app');let ws,st=null,me=null,screen='home',chatLog=[],connTries=0,clockOff=0,wantRejoin=null,toastT;
+const VC={on:false,muted:false,stream:null,pcs:{},ice:null,audio:{}};const app=document.getElementById('app');let OFFLINE=localStorage.wdtOffline==='1';
+let ws,st=null,me=null,screen='home',chatLog=[],connTries=0,clockOff=0,wantRejoin=null,toastT;
 let pendingMsg=null,cv,cx,drawing=false,curColor=0,curSize=6,strokes=[],lastPts=[],acc=[];
 function dir(){document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';document.documentElement.lang=S.lang}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -82,7 +84,7 @@ const SFXV={click:'click_001',back:'back_001',win:'confirmation_002',lose:'error
 function sfx(n){if(!S.sfx||!SFXV[n])return;try{const a=new Audio('/assets/sfx/'+SFXV[n]+'.ogg');a.volume=Math.min(1,S.sfx/100);a.play().catch(()=>{})}catch(e){}}
 document.addEventListener('click',e=>{if(e.target.closest('button'))sfx(e.target.closest('#bk,#lv')?'back':'click')},true);
 // net
-function connect(){const p=location.protocol==='https:'?'wss':'ws';ws=new WebSocket(p+'://'+location.host);
+function connect(){const p=location.protocol==='https:'?'wss':'ws';ws=(OFFLINE&&window.OfflineWS)?new OfflineWS():new WebSocket(p+'://'+location.host);
 ws.onopen=()=>{connTries=0;if(localStorage.wdtAT&&localStorage.wdtUser)send({t:'resume',user:localStorage.wdtUser,tok:localStorage.wdtAT});const tk=sessionStorage.wdtTok||localStorage.wdtTok;if(tk&&(st||wantRejoin))send({t:'rejoin',token:tk});if(pendingMsg){send(pendingMsg);pendingMsg=null}render()};
 ws.onmessage=e=>onMsg(JSON.parse(e.data));
 ws.onclose=()=>{setTimeout(connect,Math.min(4000,500*++connTries));render()}}
@@ -121,7 +123,7 @@ function onMsg(m){
  if(m.t==='buyres'){toast(m.ok?'🪙 ✅':(m.m==='poor'?'🪙 '+at2('poork'):(m.m||'—')));return}
  if(m.t==='authok'){AUTH=m.profile;MYPIC=m.profile.pv?m.profile.ak+'.'+m.profile.pv:'';S.name=m.profile.user;localStorage.wdtAcct=1;localStorage.wdtAT=m.tok;localStorage.wdtUser=m.profile.user;save();authErr='';return render()}
  if(m.t==='autherr'){if(m.m==='badlogin'&&localStorage.wdtAT&&!AUTH){delete localStorage.wdtAT}authErr=at(m.m);return render()}
- if(m.t==='joined'){me=m.id;localStorage.wdtTok=m.token;sessionStorage.wdtTok=m.token;wantRejoin=true}
+ if(m.t==='joined'){me=m.id;localStorage.wdtTok=m.token;sessionStorage.wdtTok=m.token;wantRejoin=true;if(OFFLINE)send({t:'bots',n:4})}
  else if(m.t==='err'){toast(t('err')[m.m]||m.m);if(m.m==='norejoin'){st=null;me=null;wantRejoin=null;localStorage.removeItem('wdtTok');sessionStorage.removeItem('wdtTok');screen='home';render()}}
  else if(m.t==='state'){const prev=st;clockOff=m.now-Date.now();st=m;screen='game';setTimeout(vcSync,50);
   if(!prev||prev.phase!==m.phase){phaseEnter(prev,m)}
@@ -150,6 +152,7 @@ function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  <button class="p fc" id="quick"><span class="fi">${svgIcon('bolt')}</span><span class="ft">${t('quick')}<span class="fd">${at2('quickd')}</span></span></button>
  <button class="fc" id="create"><span class="fi">${svgIcon('lock')}</span><span class="ft">${t('create')}<span class="fd">${at2('created')}</span></span></button>
  <button class="fc" id="pub"><span class="fi">${svgIcon('globe')}</span><span class="ft">${at2('pubc')}<span class="fd">${at2('pubd')}</span></span></button>
+ <button class="fc" id="off"><span class="fi">${svgIcon('bolt')}</span><span class="ft">${OFFLINE?(S.lang==='ar'?'الوضع المتصل':'Online mode'):(S.lang==='ar'?'لعب بدون نت':'Offline vs bots')}<span class="fd">${OFFLINE?(S.lang==='ar'?'العب أونلاين مع أصدقائك':'Play online with friends'):(S.lang==='ar'?'ضد الروبوتات، بدون إنترنت':'vs bots, no internet needed')}</span></span></button>
  <div class="row"><input id="cd" inputmode="numeric" maxlength="4" placeholder="${t('code')}"><button id="join">${t('join')}</button></div>
  <div id="rl">${roomsHtml()}</div>
  <button id="vip" style="background:linear-gradient(135deg,#3a2f12,#1b1608);color:#ffd45a;box-shadow:0 5px 0 #0007,inset 0 1px 0 #ffd45a55"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="1.15em" height="1.15em" style="vertical-align:-.2em"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg> VIP · ${at2('soon')}</button>
@@ -167,6 +170,7 @@ function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  document.getElementById('quick').onclick=()=>{const n=need();if(n)send({t:'quick',name:n,av:S.av,fr:S.frame})};
  document.getElementById('create').onclick=()=>{const n=need();if(n)send({t:'create',name:n,av:S.av})};
  document.getElementById('pub').onclick=()=>{screen='pubset';render()};
+ document.getElementById('off').onclick=()=>{localStorage.wdtOffline=OFFLINE?'':'1';location.reload()};
  document.querySelectorAll('[data-jc]').forEach(b=>b.onclick=()=>{if(need())send({t:'join',code:b.dataset.jc,name:S.name,av:S.av})});
  document.getElementById('join').onclick=()=>{const n=need();if(n)send({t:'join',code:document.getElementById('cd').value.trim(),name:n,av:S.av})};
  document.getElementById('vip').onclick=()=>{screen='vip';render()};document.getElementById('bg').onclick=()=>{nm();screen='settings';render()};document.getElementById('bs').onclick=()=>{nm();screen='shop';render()};document.getElementById('bt').onclick=()=>{nm();screen='stats';render()};
@@ -332,7 +336,7 @@ async function vcIce(){if(!VC.ice){try{VC.ice=await (await fetch('/ice')).json()
 function vcBtn(){let b=document.getElementById('vcb');if(!st){if(b)b.remove();return}
  if(!b){b=document.createElement('button');b.id='vcb';b.style.cssText='position:fixed;right:6px;top:52px;z-index:50;width:34px;height:34px;border-radius:17px;font-size:15px;padding:0;box-shadow:0 4px 0 #000a';b.onclick=vcToggle;document.body.appendChild(b)}
  b.textContent=!VC.on?'🎤':VC.muted?'🔇':'🎙️';b.style.background=!VC.on?'':VC.muted?'#6b2030':'#1f7a46'}
-async function vcToggle(){if(!VC.on){try{VC.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){toast('🎤 mic blocked');return}VC.on=true;VC.muted=false;send({t:'voice',on:true});vcSync()}
+async function vcToggle(){if(OFFLINE){toast(S.lang==='ar'?'الدردشة الصوتية تحتاج إنترنت':'Voice chat needs internet');return}if(!VC.on){try{VC.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){toast('🎤 mic blocked');return}VC.on=true;VC.muted=false;send({t:'voice',on:true});vcSync()}
  else if(!VC.muted){VC.muted=true;VC.stream.getAudioTracks().forEach(t=>t.enabled=false)}
  else{VC.muted=false;VC.stream.getAudioTracks().forEach(t=>t.enabled=true)}vcBtn()}
 async function vcPeer(id,init){if(VC.pcs[id])return VC.pcs[id];const pc=new RTCPeerConnection({iceServers:await vcIce()});VC.pcs[id]=pc;

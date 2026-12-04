@@ -201,6 +201,7 @@ function handle(ws, m) {
   if (m.t === 'create') { const r = makeRoom(false); r.isListed = !!m.listed; r.maxP = Math.max(4, Math.min(6, +m.maxP || 6)); if (m.drawSecs) r.settings.drawSecs = Math.max(MIN_DRAW, Math.min(40, +m.drawSecs)); if (m.discSecs) r.settings.discSecs = Math.max(MIN_DISC, Math.min(300, +m.discSecs)); return join(ws, r, m.name, m.av); }
   if (m.t === 'quick') { let r = [...rooms.values()].find(x => x.isPublic && x.phase === 'lobby' && x.players.length < 6) || makeRoom(true); return join(ws, r, m.name, m.av); }
   if (m.t === 'join') { const r = rooms.get(String(m.code)); if (!r) return H.sendws(ws, { t: 'err', m: 'noroom' }); return join(ws, r, m.name, m.av); }
+  if (m.t === 'bots') { const c = ws.ctx; if (!c) return; const { r, p } = c; if (r.hostId !== p.id || r.phase !== 'lobby') return; const n = Math.max(4, Math.min(6, m.n | 0 || 4)); while (r.players.length < n) addBot(r); broadcast(r); return; }
   if (m.t === 'rejoin') {
     for (const r of rooms.values()) { const p = r.players.find(x => x.token === m.token); if (p) { if (p.ws && p.ws !== ws) try { p.ws.ctx = null; p.ws.close(); } catch {} p.ws = ws; p.conn = true; ws.ctx = { r, p };
       H.sendws(ws, { t: 'joined', token: p.token, id: p.id, code: r.code }); H.sendws(ws, view(r, p)); H.sendws(ws, { t: 'strokes', s: r.strokes }); return; } }
