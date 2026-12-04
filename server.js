@@ -11,6 +11,7 @@ const server = http.createServer((req, res) => {
   if (u.startsWith('/u/')) { const ip = req.socket.remoteAddress; const k = 'u' + ip; uck[k] = (uck[k] || []).filter(x => now() - x < 10000); if (uck[k].length > 20) { res.writeHead(429); return res.end('{}'); } uck[k].push(now()); let nm = ''; try { nm = decodeURIComponent(u.slice(3)); } catch {} res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'}); return res.end(JSON.stringify({ free: !A.exists(nm) && !A.reservedName(nm), ok: nm.trim().length >= 3 && !A.reservedName(nm) })); }
   if (u.startsWith('/pic/')) { const b = A.getPic(decodeURIComponent(u.slice(5))); if (!b) { res.writeHead(404); return res.end(); } res.writeHead(200, {'content-type':'image/jpeg','cache-control':'public, max-age=31536000, immutable'}); return res.end(b); }
   if (u === '/rooms') { res.writeHead(200, {'content-type':'application/json','cache-control':'no-store','access-control-allow-origin':'*'}); return res.end(JSON.stringify(listPublic())); }
+  if (u === '/lb') { res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'}); return res.end(JSON.stringify(A.lb())); }
   if (u === '/ice') { let ice = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]; try { if (process.env.TURN_JSON) ice = ice.concat(JSON.parse(process.env.TURN_JSON)); } catch {} res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'}); return res.end(JSON.stringify(ice)); }
   if (u === '/') u = '/index.html';
   const f = path.join(__dirname, 'public', path.normalize(u).replace(/^(\.\.[/\\])+/, ''));
@@ -64,7 +65,7 @@ function view(r, p) {
     else { you.subject = { en: r.subj[2], ar: r.subj[3] }; you.facts = { en: r.subj[6], ar: r.subj[7] }; }
   }
   const o = { t: 'state', now: now(), code: r.code, phase: r.phase, ends: r.ends, host: r.hostId, settings: r.settings, round: r.round,
-    players: r.players.map(x => ({ id: x.id, name: x.name, av: x.av, score: x.score, conn: x.conn, adm: isAdm(x.ak) && !x.admOff, pic: x.ak && A.picv(x.ak) ? x.ak + '.' + A.picv(x.ak) : (x.sk ? 'sk.' + x.sk : ''), bot: !!x.bot, voice: !!x.voice, ready: !!x.ready, voted: r.votes[x.id] !== undefined })),
+    players: r.players.map(x => ({ id: x.id, name: x.name, av: x.av, score: x.score, conn: x.conn, adm: isAdm(x.ak) && !x.admOff, vt: A.tierK(x.ak), pic: x.ak && A.picv(x.ak) ? x.ak + '.' + A.picv(x.ak) : (x.sk ? 'sk.' + x.sk : ''), bot: !!x.bot, voice: !!x.voice, ready: !!x.ready, voted: r.votes[x.id] !== undefined })),
     you, turn: r.phase === 'draw' ? { i: r.turn, n: r.order.length, drawer: r.order[r.turn] } : undefined,
     hostLine: r.host, tied: r.tied, accused: r.accused, lobbyEnds: r.lobbyEnds || 0, pub: r.isPublic };
   if (r.phase === 'wc' || r.phase === 'wcr') { o.wc = { letter: r.wcLetter, sent: r.wcWords && r.wcWords[p.id] !== undefined }; if (r.phase === 'wcr') o.wcRes = r.wcRes; }
@@ -88,7 +89,7 @@ function startRound(r) {
   const pool = cands.length ? cands : W; if (!cands.length) r.used.clear();
   r.subj = pick(pool); r.used.add(isCustom ? 'c:' + r.subj[2] : r.subj[2]);
   const ps = live(r); r.imposter = pick(ps).id; r.round++; r.fi = Math.floor(Math.random()*3); r.fact = { en: r.subj[6][r.fi], ar: r.subj[7][r.fi] }; r.strokes = []; r.votes = {}; r.tied = null; r.accused = null; r.result = null; r.defense = null; r.votesFinal = null;
-  r.players.forEach(p => p.ready = false);
+  r.players.forEach(p => { p.ready = false; p.s0 = p.score; p.miniW = 0; }); r.roundStart = now();
   const order = shuffle(ps.map(p => p.id)); r.order = []; for (let i = 0; i < r.settings.rounds; i++) r.order.push(...order);
   r.turn = 0; r.host = host('reveal');
   r.players.forEach(p => send(p.ws, { t: 'clear' }));
@@ -118,7 +119,7 @@ function startWC(r) { r.settings.wcl = r.settings.wcl || 'en'; const set = r.set
 function scoreWC(r) {
   const L = normW(r.wcLetter), cnt = {}, items = [];
   for (const p of live(r)) { const w = normW(r.wcWords[p.id]); const ok = w.length >= 2 && w[0] === L && /^[\p{L}]+$/u.test(w); items.push({ id: p.id, word: (r.wcWords[p.id] || '').slice(0, 20), w, ok }); if (ok) cnt[w] = (cnt[w] || 0) + 1; }
-  for (const it of items) { it.pts = !it.ok ? 0 : cnt[it.w] === 1 ? 3 : 1; const p = byId(r, it.id); if (p) p.score += it.pts; delete it.w; delete it.ok; }
+  for (const it of items) { it.pts = !it.ok ? 0 : cnt[it.w] === 1 ? 3 : 1; const p = byId(r, it.id); if (p) { p.score += it.pts; if (it.pts === 3) p.miniW = (p.miniW || 0) + 1; } delete it.w; delete it.ok; }
   r.wcRes = items; setPhase(r, 'wcr', T.wcr);
 }
 function onTimeout(r) {
@@ -162,6 +163,11 @@ function finish(r, why, guess) {
   const caught = r.accused === r.imposter; let impWin = !caught, stolen = false;
   if (caught && guess && norm(guess) && (norm(guess) === norm(r.subj[2]) || norm(guess) === norm(r.subj[3]))) { impWin = true; stolen = true; }
   for (const p of r.players) { if (p.id === r.imposter) { if (impWin) p.score += 3; } else if (!impWin) p.score += 2; }
+  r.roundEnd = now();
+  for (const p of live(r)) { if (!p.ak || p.bot) continue; const acct = A.acct(p.ak); if (!acct) continue;
+    const won = (p.id === r.imposter) ? impWin : !impWin;
+    A.award(p.ak, { g: 1, w: won ? 1 : 0, wi: (won && p.id === r.imposter) ? 1 : 0, wn: (won && p.id !== r.imposter) ? 1 : 0, pts: Math.max(0, p.score - (p.s0 || 0)), secs: Math.max(0, Math.round((r.roundEnd - (r.roundStart || r.roundEnd)) / 1000)), coins: Math.round((3 + (won ? 10 : 0) + (p.miniW || 0)) * A.mult(acct)) });
+    send(p.ws, { t: 'profile', profile: { ...A.pub(acct), admin: isAdm(p.ak), adminpw: (process.env.ADMIN_PASS || '').length >= 6 } }); }
   r.host = host(impWin ? 'fooled' : 'caught');
   r.result = { caught, impWin, stolen, why: why || null, guess: guess || null };
   setPhase(r, 'result', 0);
@@ -215,9 +221,11 @@ function handle(ws, m) {
     o.coins = Math.max(0, Math.min(100000, it.coins | 0)); o.cards = Math.max(0, Math.min(1000, it.cards | 0));
     const pk = {}; for (const k of ['escape', 'skip', 'block']) { const q = Math.max(0, Math.min(99, (it[k] || 0) | 0)); if (q) pk[k] = q; }
     if (Object.keys(pk).length) o.perks = pk;
+    if (it.tier) o.vipTier = Math.max(1, Math.min(3, it.tier | 0));
     if (!o.vip && !o.vipDays && !o.coins && !o.cards && !o.perks) return send(ws, { t: 'giftres', ok: false, m: 'empty', user: u });
     const res = A.grant(u, o); console.log('GIFT', A.key(ws.acct.user), 'to', A.key(u), JSON.stringify(o), !!res); return send(ws, { t: 'giftres', ok: !!res, user: u, res }); }
   if (m.t === 'setpic') { if (!ws.acct) return; const v = A.setPic(ws.acct.user, m.data); if (!v) return send(ws, { t: 'autherr', m: 'badpic' }); send(ws, { t: 'picok', pv: v }); if (ws.ctx) broadcast(ws.ctx.r); return; }
+  if (m.t === 'buy') { if (!ws.acct) return send(ws, { t: 'buyres', ok: false, m: 'needlogin' }); const br = A.buy(ws.acct.user, String(m.item || '')); send(ws, { t: 'buyres', ...br }); if (br.ok) send(ws, { t: 'profile', profile: { ...A.pub(ws.acct), admin: isAdm(ws.acct.user), adminpw: (process.env.ADMIN_PASS || '').length >= 6 } }); return; }
   if (m.t === 'signup' || m.t === 'login' || m.t === 'resume') {
     const now0 = Date.now(); ws.authN = (ws.authN || []).filter(x => now0 - x < 60000); if (ws.authN.length >= 8) return send(ws, { t: 'autherr', m: 'slow' }); ws.authN.push(now0);
     let o; if (m.t === 'resume') { const a = A.byToken(m.user, m.tok); o = a ? { acct: a, tok: m.tok } : { err: 'badlogin' }; } else o = m.t === 'signup' ? A.signup(m) : A.login(m);
