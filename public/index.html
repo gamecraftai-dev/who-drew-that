@@ -242,7 +242,7 @@ dir();connect();render();
 
 async function vcIce(){if(!VC.ice){try{VC.ice=await (await fetch('/ice')).json()}catch(e){VC.ice=[{urls:'stun:stun.l.google.com:19302'}]}}return VC.ice}
 function vcBtn(){let b=document.getElementById('vcb');if(!st){if(b)b.remove();return}
- if(!b){b=document.createElement('button');b.id='vcb';b.style.cssText='position:fixed;left:50%;margin-left:-20px;top:4px;z-index:50;width:40px;height:40px;border-radius:20px;font-size:18px;padding:0;box-shadow:0 4px 0 #000a';b.onclick=vcToggle;document.body.appendChild(b)}
+ if(!b){b=document.createElement('button');b.id='vcb';b.style.cssText='position:fixed;right:6px;top:52px;z-index:50;width:34px;height:34px;border-radius:17px;font-size:15px;padding:0;box-shadow:0 4px 0 #000a';b.onclick=vcToggle;document.body.appendChild(b)}
  b.textContent=!VC.on?'🎤':VC.muted?'🔇':'🎙️';b.style.background=!VC.on?'':VC.muted?'#6b2030':'#1f7a46'}
 async function vcToggle(){if(!VC.on){try{VC.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){toast('🎤 mic blocked');return}VC.on=true;VC.muted=false;send({t:'voice',on:true});vcSync()}
  else if(!VC.muted){VC.muted=true;VC.stream.getAudioTracks().forEach(t=>t.enabled=false)}
