@@ -3,15 +3,21 @@
 <meta name="theme-color" content="#0b0714"><link rel="manifest" href="manifest.webmanifest"><title>Who Drew That?</title>
 <style>
 :root{--bg:#0b0714;--card:#1a1230;--card2:#241946;--acc:#b44cff;--acc2:#ffd23f;--red:#ff3b5c;--txt:#f1ebff;--dim:#9a8fc0}
+@font-face{font-family:'Cairo';src:url('/assets/fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
-html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 0,#2a1250 0,#0b0714 60%);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Tahoma,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 0,#2a1250 0,#0b0714 60%);color:var(--txt);font-family:'Cairo',system-ui,-apple-system,"Segoe UI",Roboto,Tahoma,sans-serif;overflow:hidden}
 body.low *{animation:none!important;transition:none!important}
 #app{height:100%;display:flex;flex-direction:column;max-width:560px;margin:0 auto;padding:10px;gap:8px}
-h1{margin:0;font-size:30px;text-align:center;letter-spacing:1px}h1 span{color:var(--acc2)}
-h2{margin:4px 0;font-size:18px}
+h1{margin:0;font-size:34px;font-weight:900;text-align:center;letter-spacing:.5px}h1 span{color:var(--acc2)}
+h2{margin:4px 0;font-size:19px;font-weight:800}
 .card{background:var(--card);border-radius:16px;padding:12px;border:1px solid #33264f}
 button{font:inherit;color:var(--txt);background:var(--card2);border:1px solid #3d2e66;border-radius:14px;padding:13px 14px;min-height:48px;cursor:pointer}
-button.p{background:linear-gradient(135deg,#8a2be2,var(--acc));border:0;font-weight:700}
+button.p{background:linear-gradient(135deg,#8a2be2,var(--acc));border:0;font-weight:800}
+button.fc{display:flex;align-items:center;gap:12px;text-align:start;padding:12px 14px;min-height:64px}
+.fi{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:#ffffff1e;flex:none;box-shadow:inset 0 1px 0 #fff3}
+.fi svg{width:26px;height:26px}
+.ft{font-size:17px;font-weight:800;display:flex;flex-direction:column;line-height:1.25}
+.fd{font-size:12.5px;font-weight:500;opacity:.8}
 button.y{background:var(--acc2);color:#1a1230;font-weight:700;border:0}
 button.r{background:var(--red);border:0}
 button:disabled{opacity:.4}button:active{transform:scale(.97)}
@@ -26,7 +32,7 @@ input,select{font:inherit;color:var(--txt);background:#120b24;border:1px solid #
 canvas#cv{background:#fffdf5;border-radius:14px;width:100%;touch-action:none;display:block;aspect-ratio:1/1;max-height:50vh;margin:0 auto;border:3px solid #33264f}
 .timer{font-size:22px;font-weight:800;color:var(--acc2);min-width:46px;text-align:center}
 .bar{height:6px;border-radius:3px;background:#2a1f48;overflow:hidden}.bar>i{display:block;height:100%;background:var(--acc2)}
-.role{font-size:22px;font-weight:800;text-align:center;padding:14px;border-radius:16px}
+.role{font-size:24px;font-weight:900;text-align:center;padding:16px;border-radius:16px}
 .role.imp{background:#3a0f1e;color:var(--red)}.role.ins{background:#1a2e1a;color:#7dff9b}
 .host{font-style:italic;color:#d8b8ff;text-align:center;min-height:22px}
 #chat{overflow-y:auto;font-size:14px;display:flex;flex-direction:column;gap:3px;height:100%}
@@ -130,7 +136,9 @@ function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  app.innerHTML=`${head()}<div class="card col"><div style="display:flex;justify-content:center">${avatar(S.av,S.frame,64,MYPIC||(S.skin?'sk.'+S.skin:''))}</div><button id="pic" style="width:auto;margin:auto;padding:6px 14px">${at2('photo')}</button><input id="pf" type="file" accept="image/*" hidden><div class="c dim">${ws&&ws.readyState===1?'':'⏳ '+t('conn')}</div>
  <input id="nm" maxlength="14" placeholder="${t('name')}" value="${esc(S.name)}">
  <div class="pl" id="avs" style="justify-content:center">${AVC.map((c,i)=>`<span data-i="${i}" style="opacity:${i===S.av?1:.45}">${avatar(i,i===S.av?S.frame:0,34)}</span>`).join('')}</div></div>
- <button class="p" id="quick">⚡ ${t('quick')}</button><button id="create">🔒 ${t('create')}</button><button id="pub">🌐 ${at2('pubc')}</button>
+ <button class="p fc" id="quick"><span class="fi">${svgIcon('bolt')}</span><span class="ft">${t('quick')}<span class="fd">${at2('quickd')}</span></span></button>
+ <button class="fc" id="create"><span class="fi">${svgIcon('lock')}</span><span class="ft">${t('create')}<span class="fd">${at2('created')}</span></span></button>
+ <button class="fc" id="pub"><span class="fi">${svgIcon('globe')}</span><span class="ft">${at2('pubc')}<span class="fd">${at2('pubd')}</span></span></button>
  <div class="row"><input id="cd" inputmode="numeric" maxlength="4" placeholder="${t('code')}"><button id="join">${t('join')}</button></div>
  <div id="rl">${roomsHtml()}</div>
  <button id="vip" style="background:linear-gradient(135deg,#3a2f12,#1b1608);color:#ffd45a;box-shadow:0 5px 0 #0007,inset 0 1px 0 #ffd45a55"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="1.15em" height="1.15em" style="vertical-align:-.2em"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg> VIP · ${at2('soon')}</button>
@@ -149,7 +157,7 @@ function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  document.getElementById('join').onclick=()=>{const n=need();if(n)send({t:'join',code:document.getElementById('cd').value.trim(),name:n,av:S.av})};
  document.getElementById('vip').onclick=()=>{screen='vip';render()};document.getElementById('bg').onclick=()=>{nm();screen='settings';render()};document.getElementById('bs').onclick=()=>{nm();screen='shop';render()};document.getElementById('bt').onclick=()=>{nm();screen='stats';render()};
  const admb=document.getElementById('adm');if(admb)admb.onclick=()=>{S.admOff=!S.admOff;save();toast('Admin mode '+(S.admOff?'OFF':'ON'));renderHome()}}
-const AT2={en:{pubc:'Create public room',pubt:'Public room settings',players:'Max players',openr:'Open public rooms',none:'No open rooms right now',joinb:'Join',skins:'Skins',wc:'Word challenge round',wcw:'Type a word starting with',sent:'Sent',wcp:'Your word',wcn:'Unique word +3, same word as someone else +1',soon:'Coming soon',soon2:'Coming in the next update',vipn:'Locked. Nothing can be bought yet.',photo:'Profile photo',newroom:'Public room open! Code',mk:'Create & announce',qz:'Question round',qzw:'Answer about the subject. The Imposter must bluff!',qzp:'Your answer',qzs:'Answers',cp:'Copy round',cpw:'Copy the drawing as best you can!',cping:'is copying the drawing',custom:'Custom words (comma separated, min 3)',customn:'Custom words'},ar:{pubc:'إنشاء غرفة عامة',pubt:'إعدادات الغرفة العامة',players:'أقصى عدد لاعبين',openr:'الغرف العامة المفتوحة',none:'لا توجد غرف مفتوحة الآن',joinb:'انضم',skins:'الشخصيات',wc:'جولة تحدي الكلمات',wcw:'اكتب كلمة تبدأ بحرف',sent:'تم الإرسال',wcp:'كلمتك',wcn:'كلمة فريدة +3، نفس كلمة لاعب آخر +1',soon:'قريبا',soon2:'قريبا في التحديث القادم',vipn:'مقفل. لا يمكن شراء أي شيء حاليا.',photo:'صورة الملف',newroom:'غرفة عامة مفتوحة! الرمز',mk:'إنشاء وإعلان',qz:'جولة الأسئلة',qzw:'جاوب عن الموضوع. المحتال يجب أن يمثل!',qzp:'جوابك',qzs:'الأجوبة',cp:'جولة التقليد',cpw:'قلّد الرسمة بأفضل ما يمكنك!',cping:'يقلّد الرسمة',custom:'كلمات مخصصة (افصل بفاصلة، 3 على الأقل)',customn:'كلمات مخصصة'}};
+const AT2={en:{pubc:'Create public room',pubt:'Public room settings',players:'Max players',openr:'Open public rooms',none:'No open rooms right now',joinb:'Join',skins:'Skins',wc:'Word challenge round',wcw:'Type a word starting with',sent:'Sent',wcp:'Your word',wcn:'Unique word +3, same word as someone else +1',soon:'Coming soon',soon2:'Coming in the next update',vipn:'Locked. Nothing can be bought yet.',photo:'Profile photo',newroom:'Public room open! Code',mk:'Create & announce',quickd:'Jump into an open public room right now',created:'Private room with a code for your friends',pubd:'Open room anyone can join',qz:'Question round',qzw:'Answer about the subject. The Imposter must bluff!',qzp:'Your answer',qzs:'Answers',cp:'Copy round',cpw:'Copy the drawing as best you can!',cping:'is copying the drawing',custom:'Custom words (comma separated, min 3)',customn:'Custom words'},ar:{pubc:'إنشاء غرفة عامة',pubt:'إعدادات الغرفة العامة',players:'أقصى عدد لاعبين',openr:'الغرف العامة المفتوحة',none:'لا توجد غرف مفتوحة الآن',joinb:'انضم',skins:'الشخصيات',wc:'جولة تحدي الكلمات',wcw:'اكتب كلمة تبدأ بحرف',sent:'تم الإرسال',wcp:'كلمتك',wcn:'كلمة فريدة +3، نفس كلمة لاعب آخر +1',soon:'قريبا',soon2:'قريبا في التحديث القادم',vipn:'مقفل. لا يمكن شراء أي شيء حاليا.',photo:'صورة الملف',newroom:'غرفة عامة مفتوحة! الرمز',mk:'إنشاء وإعلان',quickd:'ادخل غرفة عامة مفتوحة فورا',created:'غرفة خاصة برمز لأصدقائك',pubd:'غرفة مفتوحة للجميع',qz:'جولة الأسئلة',qzw:'جاوب عن الموضوع. المحتال يجب أن يمثل!',qzp:'جوابك',qzs:'الأجوبة',cp:'جولة التقليد',cpw:'قلّد الرسمة بأفضل ما يمكنك!',cping:'يقلّد الرسمة',custom:'كلمات مخصصة (افصل بفاصلة، 3 على الأقل)',customn:'كلمات مخصصة'}};
 const at2=k=>(AT2[S.lang]||AT2.en)[k]||AT2.en[k];
 let MYPIC='';
 let ROOMS=[],seenRooms=new Set(),firstPoll=true;
@@ -174,7 +182,7 @@ function renderSettings(){app.innerHTML=`<h2>⚙ ${t('settings')}</h2><div class
  <label><input type="checkbox" id="vb" ${S.vib?'checked':''} style="width:auto"> ${t('vib')}</label><label><input type="checkbox" id="nt" ${S.notif?'checked':''} style="width:auto"> ${t('notif')}</label>
  <label>${t('gfx')}<select id="gf"><option value="low">${t('low')}</option><option value="med">${t('med')}</option><option value="high">${t('high')}</option></select></label>
  <div class="dim">${t('privacy')}</div>
- <div class="dim" style="font-size:12px;line-height:1.5"><b>Credits</b><br>Game by GameCraft AI.<br>Anime portraits: stevenburrow (CC0, OpenGameArt).<br>Music: SubspaceAudio "12 Music Loops" (CC0, OpenGameArt). Interface sounds: Kenney (CC0).<br>City/country data: dr5hn countries-states-cities-database (ODbL), via country-state-city.<br>Voice: WebRTC with Google public STUN.<br>Icons and avatars: made for this game.</div>
+ <div class="dim" style="font-size:12px;line-height:1.5"><b>Credits</b><br>Game by GameCraft AI.<br>Font: Cairo (SIL OFL 1.1), The Cairo Project Authors.<br>Anime portraits: stevenburrow (CC0, OpenGameArt).<br>Music: SubspaceAudio "12 Music Loops" (CC0, OpenGameArt). Interface sounds: Kenney (CC0).<br>City/country data: dr5hn countries-states-cities-database (ODbL), via country-state-city.<br>Voice: WebRTC with Google public STUN.<br>Icons and avatars: made for this game.</div>
  <button id="dc">📣 ${t('devch')}</button><button id="mg">🎮 ${t('more')}</button></div><button id="bk" class="p">${t('back')}</button>`;
  const $=i=>document.getElementById(i);$('lg').value=S.lang;$('gf').value=S.gfx;
  $('lg').onchange=e=>{S.lang=e.target.value;save();render()};$('sfx').oninput=e=>{S.sfx=+e.target.value;save()};$('mu').oninput=e=>{S.music=+e.target.value;try{musicFor(mKey)}catch(x){}save()};
@@ -193,7 +201,7 @@ function chip(p,extra){return `<div class="chip ${p.conn?'':'off'} ${extra||''}"
 function secLeft(){return Math.max(0,Math.ceil((st.ends-(Date.now()+clockOff))/1000))}
 function chatHTML(){return chatLog.map(m=>{if(m.accuse)return `<div style="color:var(--acc2)">👉 ${esc(P(m.from).name)} ${t('accuses')} ${esc(P(m.accuse).name)}</div>`;return `<div><b style="color:${AVC[P(m.from).av%12]}">${esc(P(m.from).name)}</b>: ${esc(m.text)} <span class="dim" data-mute="${m.from}" style="cursor:pointer">⛔</span></div>`}).join('')}
 function roleCard(){const y=st.you;if(!y.role)return '';return `<div class="role ${y.role==='imposter'?'imp':'ins'}">${y.role==='imposter'?'🎭 '+t('imposter'):'🔍 '+t('insider')}</div>
- <div class="card c">${y.role==='insider'?`<div class="dim">${t('subject')}</div><div style="font-size:26px;font-weight:800">${esc(tl(y.subject))}</div><div class="dim">${t('catl')}: ${esc(tl(y.cat))}</div>`:`<div class="dim">${t('catl')}</div><div style="font-size:24px;font-weight:800">${esc(tl(y.cat))}</div>${y.hint?`<div class="dim">${t('hintl')}: ${esc(tl(y.hint))}</div>`:''}`}</div>
+ <div class="card c">${y.role==='insider'?`<div class="dim">${t('subject')}</div><div style="font-size:32px;font-weight:900">${esc(tl(y.subject))}</div><div class="dim">${t('catl')}: ${esc(tl(y.cat))}</div>`:`<div class="dim">${t('catl')}</div><div style="font-size:24px;font-weight:800">${esc(tl(y.cat))}</div>${y.hint?`<div class="dim">${t('hintl')}: ${esc(tl(y.hint))}</div>`:''}`}</div>
  ${y.facts?`<div class="card"><div class="dim">${t('secret')}</div>${tl(y.facts).map(f=>`<div>🃏 ${esc(f)}</div>`).join('')}</div>`:''}`}
 function topbar(title){const s=secLeft();return `<div class="row" style="flex:none"><div style="flex:3"><b>${title}</b> <span class="dim">#${st.code}</span></div><div class="timer" id="tm">${st.ends?s:''}</div></div>`+(st.ends?`<div class="bar"><i id="tb" style="width:100%"></i></div>`:'')}
 function hostLine(){return `<div class="host">${st.hostLine?'🎙 '+esc(tl(st.hostLine)):''}</div>`}
