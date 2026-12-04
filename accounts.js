@@ -36,6 +36,9 @@ function login(o) {
   const tok = crypto.randomBytes(24).toString('hex'); a.tokens = (a.tokens || []).slice(-4).concat(crypto.createHash('sha256').update(tok).digest('hex')); save(); return { acct: a, tok };
 }
 function byToken(user, tok) { const a = db[key(user)]; if (!a || !tok) return null; const t = crypto.createHash('sha256').update(String(tok)).digest('hex'); return (a.tokens || []).includes(t) ? a : null; }
+function setPic(user, d) { const a = db[key(user)]; if (!a) return false; if (typeof d !== 'string' || d.length > 14000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(d)) return false; a.pic = d; a.picv = Date.now().toString(36); save(); return a.picv; }
+const getPic = k => { const a = db[String(k).toLowerCase()]; return a && a.pic ? Buffer.from(a.pic.split(',')[1], 'base64') : null; };
+const picv = u => (db[key(u)] || {}).picv || '';
 const exists = u => !!db[key(u)];
-const pub = a => ({ user: a.user, city: a.city, country: a.country, age: a.age });
-module.exports = { exists, load, signup, login, byToken, pub };
+const pub = a => ({ pv: a.picv || '', ak: key(a.user), user: a.user, city: a.city, country: a.country, age: a.age });
+module.exports = { setPic, getPic, picv, key, exists, load, signup, login, byToken, pub };

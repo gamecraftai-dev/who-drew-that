@@ -9,6 +9,7 @@ const server = http.createServer((req, res) => {
   let u = req.url.split('?')[0];
   if (u === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true,rooms:rooms.size,up:Math.round(process.uptime())})); }
   if (u.startsWith('/u/')) { const ip = req.socket.remoteAddress; const k = 'u' + ip; uck[k] = (uck[k] || []).filter(x => now() - x < 10000); if (uck[k].length > 20) { res.writeHead(429); return res.end('{}'); } uck[k].push(now()); let nm = ''; try { nm = decodeURIComponent(u.slice(3)); } catch {} res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'}); return res.end(JSON.stringify({ free: !A.exists(nm), ok: nm.trim().length >= 3 })); }
+  if (u.startsWith('/pic/')) { const b = A.getPic(decodeURIComponent(u.slice(5))); if (!b) { res.writeHead(404); return res.end(); } res.writeHead(200, {'content-type':'image/jpeg','cache-control':'public, max-age=31536000, immutable'}); return res.end(b); }
   if (u === '/rooms') { res.writeHead(200, {'content-type':'application/json','cache-control':'no-store','access-control-allow-origin':'*'}); return res.end(JSON.stringify(listPublic())); }
   if (u === '/ice') { let ice = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]; try { if (process.env.TURN_JSON) ice = ice.concat(JSON.parse(process.env.TURN_JSON)); } catch {} res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'}); return res.end(JSON.stringify(ice)); }
   if (u === '/') u = '/index.html';
@@ -17,7 +18,7 @@ const server = http.createServer((req, res) => {
   fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); return res.end('not found'); }
     res.writeHead(200, {'content-type': MIME[path.extname(f)] || 'application/octet-stream','cache-control':'no-cache'}); res.end(d); });
 });
-const wss = new WebSocketServer({ server, maxPayload: 16 * 1024 });
+const wss = new WebSocketServer({ server, maxPayload: 40 * 1024 });
 const rooms = new Map();
 const rid = () => crypto.randomBytes(6).toString('hex');
 const now = () => Date.now();
@@ -61,7 +62,7 @@ function view(r, p) {
     else { you.subject = { en: r.subj[2], ar: r.subj[3] }; you.facts = { en: r.subj[6], ar: r.subj[7] }; }
   }
   const o = { t: 'state', now: now(), code: r.code, phase: r.phase, ends: r.ends, host: r.hostId, settings: r.settings, round: r.round,
-    players: r.players.map(x => ({ id: x.id, name: x.name, av: x.av, score: x.score, conn: x.conn, bot: !!x.bot, voice: !!x.voice, ready: !!x.ready, voted: r.votes[x.id] !== undefined })),
+    players: r.players.map(x => ({ id: x.id, name: x.name, av: x.av, score: x.score, conn: x.conn, pic: x.ak && A.picv(x.ak) ? x.ak + '.' + A.picv(x.ak) : '', bot: !!x.bot, voice: !!x.voice, ready: !!x.ready, voted: r.votes[x.id] !== undefined })),
     you, turn: r.phase === 'draw' ? { i: r.turn, n: r.order.length, drawer: r.order[r.turn] } : undefined,
     hostLine: r.host, tied: r.tied, accused: r.accused, lobbyEnds: r.lobbyEnds || 0, pub: r.isPublic };
   if (r.phase === 'result' || r.phase === 'guess') {
@@ -136,7 +137,7 @@ function join(ws, r, name, av) {
   if (r.phase !== 'lobby') return send(ws, { t: 'err', m: 'started' });
   if (r.players.length >= (r.maxP || 6)) { const b = r.players.find(x => x.bot); if (b) r.players = r.players.filter(x => x !== b); else return send(ws, { t: 'err', m: 'full' }); }
   const nm = clean(name); if (!nm || !nm.trim()) return send(ws, { t: 'err', m: 'name' });
-  const p = { id: rid(), token: rid() + rid(), name: nm.trim().slice(0, 14), av: (av | 0) % 12, ws, conn: true, score: 0 };
+  const p = { id: rid(), token: rid() + rid(), name: nm.trim().slice(0, 14), av: (av | 0) % 12, ws, conn: true, score: 0, ak: ws.acct ? A.key(ws.acct.user) : '' };
   r.players.push(p); if (!r.hostId) r.hostId = p.id;
   ws.ctx = { r, p }; send(ws, { t: 'joined', token: p.token, id: p.id, code: r.code }); broadcast(r); lobbyCheck(r);
 }
@@ -157,6 +158,7 @@ wss.on('connection', ws => {
 });
 function handle(ws, m) {
   if (m.t === 'ping') return send(ws, { t: 'pong' });
+  if (m.t === 'setpic') { if (!ws.acct) return; const v = A.setPic(ws.acct.user, m.data); if (!v) return send(ws, { t: 'autherr', m: 'badpic' }); send(ws, { t: 'picok', pv: v }); if (ws.ctx) broadcast(ws.ctx.r); return; }
   if (m.t === 'signup' || m.t === 'login' || m.t === 'resume') {
     const now0 = Date.now(); ws.authN = (ws.authN || []).filter(x => now0 - x < 60000); if (ws.authN.length >= 8) return send(ws, { t: 'autherr', m: 'slow' }); ws.authN.push(now0);
     let o; if (m.t === 'resume') { const a = A.byToken(m.user, m.tok); o = a ? { acct: a, tok: m.tok } : { err: 'badlogin' }; } else o = m.t === 'signup' ? A.signup(m) : A.login(m);
