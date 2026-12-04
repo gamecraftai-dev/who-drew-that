@@ -224,7 +224,7 @@ function handle(ws, m) {
     if (o.err) return send(ws, { t: 'autherr', m: o.err });
     ws.acct = o.acct; return send(ws, { t: 'authok', tok: o.tok, profile: { ...A.pub(o.acct), admin: isAdm(o.acct.user), adminpw: (process.env.ADMIN_PASS || '').length >= 6 } });
   }
-  if (['create', 'quick', 'join'].includes(m.t)) { if (!ws.acct) return send(ws, { t: 'autherr', m: 'needlogin' }); m.name = ws.acct.user; ws.sk = Math.max(0, Math.min(23, m.sk | 0)); if (ws.sk > 20 && !(ws.acct && A.vipd(ws.acct) > 0)) ws.sk = 0; ws.admOff = !!m.admOff; }
+  if (['create', 'quick', 'join'].includes(m.t)) { if (!ws.acct) return send(ws, { t: 'autherr', m: 'needlogin' }); m.name = ws.acct.user; ws.sk = Math.max(0, Math.min(26, m.sk | 0)); if (ws.sk > 20 && !(ws.acct && A.vipd(ws.acct) > 0)) ws.sk = 0; ws.admOff = !!m.admOff; }
   if (m.t === 'create') { const r = makeRoom(false); r.isListed = !!m.listed; r.maxP = Math.max(4, Math.min(6, +m.maxP || 6)); if (m.drawSecs) r.settings.drawSecs = Math.max(MIN_DRAW, Math.min(40, +m.drawSecs)); if (m.discSecs) r.settings.discSecs = Math.max(MIN_DISC, Math.min(300, +m.discSecs)); return join(ws, r, m.name, m.av); }
   if (m.t === 'quick') { let r = [...rooms.values()].find(x => x.isPublic && x.phase === 'lobby' && x.players.length < 6) || makeRoom(true); return join(ws, r, m.name, m.av); }
   if (m.t === 'join') { const r = rooms.get(String(m.code)); if (!r) return send(ws, { t: 'err', m: 'noroom' }); return join(ws, r, m.name, m.av); }
