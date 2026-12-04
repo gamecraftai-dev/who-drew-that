@@ -192,10 +192,10 @@ function handle(ws, m) {
   if (m.t === 'setpic') { if (!ws.acct) return; const v = H.setPic(ws.acct.user, m.data); if (!v) return H.sendws(ws, { t: 'autherr', m: 'badpic' }); H.sendws(ws, { t: 'picok', pv: v }); if (ws.ctx) broadcast(ws.ctx.r); return; }
   if (m.t === 'buy') { if (!ws.acct) return H.sendws(ws, { t: 'buyres', ok: false, m: 'needlogin' }); const br = H.buy(ws.acct.user, String(m.item || '')); H.sendws(ws, { t: 'buyres', ...br }); if (br.ok) H.sendws(ws, { t: 'profile', profile: { ...H.pub(ws.acct), admin: H.isAdm(ws.acct.user), adminpw: H.adminpw() } }); return; }
   if (m.t === 'signup' || m.t === 'login' || m.t === 'resume') {
-    const now0 = Date.now(); ws.authN = (ws.authN || []).filter(x => now0 - x < 60000); if (ws.authN.length >= 8) return H.sendws(ws, { t: 'autherr', m: 'slow' }); ws.authN.push(now0);
+    const now0 = Date.now(); ws.authN = (ws.authN || []).filter(x => now0 - x < 60000); if (m.t !== 'resume' && ws.authN.length >= 8) return H.sendws(ws, { t: 'autherr', m: 'slow' });
     let o; if (m.t === 'resume') { const a = H.byToken(m.user, m.tok); o = a ? { acct: a, tok: m.tok } : { err: 'badlogin' }; } else o = m.t === 'signup' ? H.signup(m) : H.login(m);
-    if (o.err) return H.sendws(ws, { t: 'autherr', m: o.err });
-    ws.acct = o.acct; return H.sendws(ws, { t: 'authok', tok: o.tok, profile: { ...H.pub(o.acct), admin: H.isAdm(o.acct.user), adminpw: H.adminpw() } });
+    if (o.err) { if (m.t !== 'resume') ws.authN.push(now0); return H.sendws(ws, { t: 'autherr', m: o.err }); }
+    ws.authN = []; ws.acct = o.acct; return H.sendws(ws, { t: 'authok', tok: o.tok, profile: { ...H.pub(o.acct), admin: H.isAdm(o.acct.user), adminpw: H.adminpw() } });
   }
   if (['create', 'quick', 'join'].includes(m.t)) { if (!ws.acct) return H.sendws(ws, { t: 'autherr', m: 'needlogin' }); m.name = ws.acct.user; ws.sk = Math.max(0, Math.min(26, m.sk | 0)); if (ws.sk > 20 && !(ws.acct && H.vipd(ws.acct) > 0)) ws.sk = 0; ws.admOff = !!m.admOff; }
   if (m.t === 'create') { const r = makeRoom(false); r.isListed = !!m.listed; r.maxP = Math.max(4, Math.min(6, +m.maxP || 6)); if (m.drawSecs) r.settings.drawSecs = Math.max(MIN_DRAW, Math.min(40, +m.drawSecs)); if (m.discSecs) r.settings.discSecs = Math.max(MIN_DISC, Math.min(300, +m.discSecs)); return join(ws, r, m.name, m.av); }
