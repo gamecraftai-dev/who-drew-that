@@ -102,17 +102,17 @@ function renderAuth(){const su=authMode==='signup';
  app.innerHTML=`${head()}<div class="card col grow" style="overflow:auto;-webkit-overflow-scrolling:touch"><h2>${su?at('profile'):at('login')}</h2><input id="au" maxlength="16" autocomplete="username" placeholder="${at('user')}" value="${esc(localStorage.wdtUser||'')}">
  <div id="aum" class="dim" style="min-height:18px"></div>${su?`<input id="aoq" autocomplete="country-name" placeholder="${at('country')}"><div id="aol" style="max-height:180px;overflow:auto"></div><select id="ac" disabled style="opacity:.6"><option value="">${at('city')}</option></select><input id="aa" type="number" inputmode="numeric" min="5" max="99" placeholder="${at('age')}"><div class="dim">${at('setpass')}</div>`:''}
  <input id="ap" type="password" autocomplete="${su?'new-password':'current-password'}" placeholder="${at('pass')}">${su?`<input id="ap2" type="password" autocomplete="new-password" placeholder="${at('pass2')}">`:''}
- <div class="c" style="color:#ff6b81">${authErr}</div><button class="p" id="ago">${su?at('go'):at('goin')}</button><button id="asw">${su?at('have'):at('newacc')}</button></div>`;
+ <div class="c" id="aerr" style="color:#ff6b81">${authErr}</div><button class="p" id="ago">${su?at('go'):at('goin')}</button><button id="asw">${su?at('have'):at('newacc')}</button></div>`;
  if(su){const q=document.getElementById('aoq'),l=document.getElementById('aol');if(AF.o){const g0=GEO.find(x=>x[0]===AF.o);if(g0)q.value=cname(g0);loadCities(AF.o)}
   q.oninput=()=>{const v=q.value.trim().toLowerCase();if(!v){l.innerHTML='';return}const m=GEO.filter(g=>cname(g).toLowerCase().includes(v)||g[1].toLowerCase().includes(v)||g[0].toLowerCase()===v).slice(0,8);l.innerHTML=m.map(g=>`<div class="citem" data-cc="${g[0]}" style="padding:11px;border-bottom:1px solid #33264f;border-radius:8px">${esc(cname(g))}</div>`).join('')||`<div class="dim" style="padding:8px">—</div>`;if(m.length===1){AF.o=m[0][0];AF.c='';q.value=cname(m[0]);l.innerHTML='';loadCities(AF.o)}};
   l.onclick=e=>{const it=e.target.closest('[data-cc]');if(!it)return;AF.o=it.dataset.cc;AF.c='';q.value=it.textContent;l.innerHTML='';loadCities(AF.o)};
   document.getElementById('ac').onchange=e=>{AF.c=e.target.value};
   const au=document.getElementById('au');let ut;au.oninput=()=>{clearTimeout(ut);const v=au.value.trim(),m=document.getElementById('aum');if(v.length<3){m.textContent='';return}ut=setTimeout(async()=>{try{const r=await (await fetch('/u/'+encodeURIComponent(v))).json();if(au.value.trim()!==v)return;m.textContent=r.free?'✅ OK':'❌ '+at('taken');m.style.color=r.free?'#5ee08a':'#ff6b81'}catch(e){}},350)}}
  document.getElementById('asw').onclick=()=>{authMode=su?'login':'signup';authErr='';renderAuth()};
- document.getElementById('ago').onclick=()=>{const g=i=>document.getElementById(i)?document.getElementById(i).value:'';const user=g('au').trim(),pass=g('ap');
-  if(su&&pass!==g('ap2')){authErr=at('mismatch');return renderAuth()}localStorage.wdtUser=user;authErr='';
-  if(su&&(!AF.o||!g('ac'))){authErr=at('needloc');return renderAuth()}
-  send(su?{t:'signup',user,pass,city:g('ac'),country:cname(GEO.find(x=>x[0]===AF.o)||['','']),age:+g('aa'),av:S.av}:{t:'login',user,pass})}}
+ document.getElementById('ago').onclick=()=>{const g=i=>document.getElementById(i)?document.getElementById(i).value:'';const user=g('au').trim(),pass=g('ap');const ee=document.getElementById('aerr');
+  if(su&&pass!==g('ap2')){ee.textContent=at('mismatch');return}localStorage.wdtUser=user;authErr='';
+  if(su&&(!AF.o||!g('ac'))){ee.textContent=at('needloc');return}
+  ee.textContent='';send(su?{t:'signup',user,pass,city:g('ac'),country:cname(GEO.find(x=>x[0]===AF.o)||['','']),age:+g('aa'),av:S.av}:{t:'login',user,pass})}}
 function onMsg(m){
  if(m.t==='adminres'){admMsg=m.ok?'Done for '+m.user+': VIP '+(m.res.vip?'yes':'no')+', coins '+m.res.coins+', cards '+m.res.cards:'Failed: '+(m.m||'user not found');return render()}
  if(m.t==='usercheckres'){if(m.ok){giftU=m.user;giftStep=2;giftMsg=''}else giftMsg=m.m==='denied'?'denied':at2('gnone');return render()}
@@ -122,7 +122,7 @@ function onMsg(m){
  if(m.t==='profile'){AUTH=m.profile;return render()}
  if(m.t==='buyres'){toast(m.ok?'🪙 ✅':(m.m==='poor'?'🪙 '+at2('poork'):(m.m||'—')));return}
  if(m.t==='authok'){AUTH=m.profile;MYPIC=m.profile.pv?m.profile.ak+'.'+m.profile.pv:'';S.name=m.profile.user;localStorage.wdtAcct=1;localStorage.wdtAT=m.tok;localStorage.wdtUser=m.profile.user;save();authErr='';return render()}
- if(m.t==='autherr'){if(m.m==='badlogin'&&localStorage.wdtAT&&!AUTH){delete localStorage.wdtAT}authErr=at(m.m);return render()}
+ if(m.t==='autherr'){if(m.m==='badlogin'&&localStorage.wdtAT&&!AUTH){delete localStorage.wdtAT}const ae=document.getElementById('aerr');if(ae){ae.textContent=at(m.m);return}authErr=at(m.m);return render()}
  if(m.t==='joined'){me=m.id;localStorage.wdtTok=m.token;sessionStorage.wdtTok=m.token;wantRejoin=true;if(OFFLINE)send({t:'bots',n:4})}
  else if(m.t==='err'){toast(t('err')[m.m]||m.m);if(m.m==='norejoin'){st=null;me=null;wantRejoin=null;localStorage.removeItem('wdtTok');sessionStorage.removeItem('wdtTok');screen='home';render()}}
  else if(m.t==='state'){const prev=st;clockOff=m.now-Date.now();st=m;screen='game';setTimeout(vcSync,50);
