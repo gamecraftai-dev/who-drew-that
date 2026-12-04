@@ -30,7 +30,7 @@ const W = [
 ["Object","شيء","House","بيت","You live in it","تعيش فيه",["Has a roof","Has doors and windows","Has rooms"],["له سقف","له أبواب ونوافذ","فيه غرف"]],
 ["Animal","حيوان","Horse","حصان","People ride it","يركبه الناس",["Sleeps standing up","Has hooves","Runs fast"],["ينام واقفا","له حوافر","يركض بسرعة"]],
 ["Nature","طبيعة","Volcano","بركان","It is dangerous","خطير",["It erupts lava","It is a mountain","It has a crater"],["يقذف الحمم","جبل","له فوهة"]],
-["Nature","طبيعة","Rainbow","قوس قزح","You see it after something","تراه بعد شيء",["Seven colors","Appears after rain","It is an arc"],["سبعة ألوان","يظهر بعد المطر","على شكل قوس"]]
+["Nature","طبيعة","Rainbow","قوس قزح","You see it after something","تراه بعد شيء",["Seven colors","Appears after rain","It is an arc"],["سبعة ألوان","يظهر بعد المطر","على شكل قوس"]],
 ["City","مدينة","Paris","باريس","It is a famous city","مدينة مشهورة",["It has a famous iron tower","A river runs through it","It is the capital of France"],["فيها برج حديدي مشهور","يمر بها نهر","عاصمة فرنسا"]],
 ["City","مدينة","Cairo","القاهرة","It is a big old city","مدينة كبيرة وقديمة",["It is near the pyramids of Giza","The Nile runs through it","It is the capital of Egypt"],["قريبة من أهرامات الجيزة","يمر بها نهر النيل","عاصمة مصر"]],
 ["City","مدينة","Marrakech","مراكش","It is a warm city","مدينة دافئة",["It has a famous square called Jemaa el-Fna","Its old walls are reddish","It is in Morocco"],["فيها ساحة جامع الفنا","أسوارها القديمة حمراء","في المغرب"]],
