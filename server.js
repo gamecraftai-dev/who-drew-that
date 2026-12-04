@@ -7,6 +7,7 @@ const MIME = { '.html':'text/html; charset=utf-8','.js':'text/javascript','.json
 const server = http.createServer((req, res) => {
   let u = req.url.split('?')[0];
   if (u === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true,rooms:rooms.size,up:Math.round(process.uptime())})); }
+  if (u === '/ice') { let ice = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]; try { if (process.env.TURN_JSON) ice = ice.concat(JSON.parse(process.env.TURN_JSON)); } catch {} res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'}); return res.end(JSON.stringify(ice)); }
   if (u === '/') u = '/index.html';
   const f = path.join(__dirname, 'public', path.normalize(u).replace(/^(\.\.[/\\])+/, ''));
   if (!f.startsWith(path.join(__dirname, 'public'))) { res.writeHead(403); return res.end(); }
@@ -40,10 +41,12 @@ function makeRoom(isPublic) {
 }
 const byId = (r, id) => r.players.find(p => p.id === id);
 const live = r => r.players.filter(p => p.conn);
+const humans = r => r.players.filter(p => p.conn && !p.bot);
+const BOTNAMES = ['Sami','Layla','Yassin','Noor','Zaki','Hana','Omar','Rita'];
 function setPhase(r, phase, secs) {
   clearTimeout(r.timer); r.phase = phase; r.ends = secs ? now() + secs * 1000 : 0;
   if (secs) r.timer = setTimeout(() => onTimeout(r), secs * 1000 + 50);
-  broadcast(r);
+  broadcast(r); botsAct(r);
 }
 function view(r, p) {
   const isImp = r.imposter === p.id, inGame = r.phase !== 'lobby' && r.subj;
@@ -55,9 +58,9 @@ function view(r, p) {
     else { you.subject = { en: r.subj[2], ar: r.subj[3] }; you.facts = { en: r.subj[6], ar: r.subj[7] }; }
   }
   const o = { t: 'state', now: now(), code: r.code, phase: r.phase, ends: r.ends, host: r.hostId, settings: r.settings, round: r.round,
-    players: r.players.map(x => ({ id: x.id, name: x.name, av: x.av, score: x.score, conn: x.conn, ready: !!x.ready, voted: r.votes[x.id] !== undefined })),
+    players: r.players.map(x => ({ id: x.id, name: x.name, av: x.av, score: x.score, conn: x.conn, bot: !!x.bot, voice: !!x.voice, ready: !!x.ready, voted: r.votes[x.id] !== undefined })),
     you, turn: r.phase === 'draw' ? { i: r.turn, n: r.order.length, drawer: r.order[r.turn] } : undefined,
-    hostLine: r.host, tied: r.tied, accused: r.accused };
+    hostLine: r.host, tied: r.tied, accused: r.accused, lobbyEnds: r.lobbyEnds || 0, pub: r.isPublic };
   if (r.phase === 'result' || r.phase === 'guess') {
     o.accused = r.accused;
     if (r.phase === 'result') o.result = { ...r.result, subject: { en: r.subj[2], ar: r.subj[3] }, fact: r.fact, imposter: r.imposter };
@@ -122,16 +125,17 @@ function finish(r, why, guess) {
 function removePlayer(r, p) {
   r.players = r.players.filter(x => x !== p);
   if (!r.players.length) { clearTimeout(r.timer); rooms.delete(r.code); return; }
-  if (r.hostId === p.id) r.hostId = (live(r)[0] || r.players[0]).id;
-  broadcast(r);
+  if (!humans(r).length) { clearTimeout(r.timer); clearTimeout(r.lobbyT); rooms.delete(r.code); return; }
+  if (r.hostId === p.id) r.hostId = humans(r)[0].id;
+  broadcast(r); lobbyCheck(r);
 }
 function join(ws, r, name, av) {
-  if (r.players.length >= 6) return send(ws, { t: 'err', m: 'full' });
   if (r.phase !== 'lobby') return send(ws, { t: 'err', m: 'started' });
+  if (r.players.length >= 6) { const b = r.players.find(x => x.bot); if (b) r.players = r.players.filter(x => x !== b); else return send(ws, { t: 'err', m: 'full' }); }
   const nm = clean(name); if (!nm || !nm.trim()) return send(ws, { t: 'err', m: 'name' });
   const p = { id: rid(), token: rid() + rid(), name: nm.trim().slice(0, 14), av: (av | 0) % 12, ws, conn: true, score: 0 };
   r.players.push(p); if (!r.hostId) r.hostId = p.id;
-  ws.ctx = { r, p }; send(ws, { t: 'joined', token: p.token, id: p.id, code: r.code }); broadcast(r);
+  ws.ctx = { r, p }; send(ws, { t: 'joined', token: p.token, id: p.id, code: r.code }); broadcast(r); lobbyCheck(r);
 }
 wss.on('connection', ws => {
   ws.alive = true; ws.on('pong', () => ws.alive = true); ws.ctx = null; ws.rate = { n: 0, t: now() };
@@ -143,8 +147,8 @@ wss.on('connection', ws => {
   ws.on('close', () => {
     const c = ws.ctx; if (!c || c.p.ws !== ws) return; const { r, p } = c; p.conn = false;
     if (r.phase === 'lobby') return removePlayer(r, p);
-    if (!live(r).length) r.emptySince = now();
-    if (r.hostId === p.id && live(r)[0]) r.hostId = live(r)[0].id;
+    if (!humans(r).length) r.emptySince = now();
+    if (r.hostId === p.id && humans(r)[0]) r.hostId = humans(r)[0].id;
     broadcast(r);
   });
 });
@@ -182,10 +186,46 @@ function handle(ws, m) {
     case 'defense': if (r.phase !== 'defense' || r.accused !== p.id) return; { const tx = clean(m.text); if (!tx) return; r.defense = tx.slice(0, 80); broadcast(r); } return;
     case 'defdone': if (r.phase === 'defense' && r.accused === p.id) { clearTimeout(r.timer); afterDefense(r); } return;
     case 'guess': if (r.phase !== 'guess' || r.imposter !== p.id) return; clearTimeout(r.timer); return finish(r, null, String(m.text || '').slice(0, 40));
+    case 'voice': p.voice = !!m.on; return broadcast(r);
+    case 'rtc': { const q = byId(r, m.to); if (q && q.ws && typeof m.data === 'object') send(q.ws, { t: 'rtc', from: p.id, data: m.data }); return; }
     case 'leave': ws.ctx = null; p.conn = false; if (r.phase === 'lobby') removePlayer(r, p); else broadcast(r); return;
   }
 }
 function fan(r, p, o) { for (const q of r.players) if (q !== p) send(q.ws, o); }
 setInterval(() => { wss.clients.forEach(ws => { if (!ws.alive) return ws.terminate(); ws.alive = false; try { ws.ping(); } catch {} });
-  for (const [k, r] of rooms) if (!live(r).length && r.emptySince && now() - r.emptySince > 120000) { clearTimeout(r.timer); rooms.delete(k); } }, 15000);
+  for (const [k, r] of rooms) if (!humans(r).length && r.emptySince && now() - r.emptySince > 120000) { clearTimeout(r.timer); rooms.delete(k); } }, 15000);
+
+// ---------- Bots (free, rule-based) ----------
+const BOT_SAY = [["Hmm, that line is odd","همم، هذا الخط غريب"],["I think I know what it is","أظن أني عرفت ما هو"],["Who drew the last part?","من رسم الجزء الأخير؟"],["Not me!","ليس أنا!"],["Suspicious...","مريب..."],["That looks fine to me","يبدو لي جيدا"],["Show more detail please","أرِنا تفاصيل أكثر"],["I vote the quiet one","أصوّت للهادئ"]];
+const BOT_DEF = [["I just drew what I saw","رسمت فقط ما رأيته"],["Trust me, I am an insider","ثقوا بي، أنا مطلع"],["It was a quick sketch","كانت رسمة سريعة"]];
+function addBot(r) { const used = new Set(r.players.map(p => p.name)); const nm = BOTNAMES.filter(n => !used.has(n + ' 🤖'))[Math.floor(Math.random() * BOTNAMES.length) % BOTNAMES.length]; const name = (nm || 'Bot') + ' 🤖';
+  const b = { id: rid(), token: rid(), name: used.has(name) ? name + Math.floor(Math.random() * 9) : name, av: Math.floor(Math.random() * 12), ws: null, conn: true, score: 0, bot: true }; r.players.push(b); return b; }
+const later = (r, ms, fn) => setTimeout(() => { if (rooms.get(r.code) === r) try { fn(); } catch (e) { console.error(e); } }, ms);
+function lobbyCheck(r) {
+  if (!r.isPublic || r.phase !== 'lobby') return;
+  const h = humans(r).length; if (!h) return;
+  if (!r.lobbyEnds) { r.lobbyEnds = now() + 15000; r.lobbyT = setTimeout(() => { if (rooms.get(r) === undefined && !rooms.has(r.code)) return; r.lobbyEnds = 0; if (r.phase !== 'lobby' || !humans(r).length) return; while (r.players.length < 4) addBot(r); startRound(r); }, 15000); broadcast(r); }
+}
+function drawShape(r, p) {
+  const type = Math.floor(Math.random() * 4), cx = 250 + Math.random() * 500, cy = 250 + Math.random() * 500, R = 70 + Math.random() * 150, pts = [];
+  if (type === 0) for (let a = 0; a <= 6.4; a += 0.4) pts.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]);
+  else if (type === 1) { const a = Math.random() * 6.28; for (let t = -1; t <= 1.01; t += 0.2) pts.push([cx + t * R * Math.cos(a), cy + t * R * Math.sin(a)]); }
+  else if (type === 2) for (let t = 0; t <= 8; t++) pts.push([cx - R + t * R / 4, cy + (t % 2 ? -R / 3 : R / 3)]);
+  else for (let a = 0; a <= 12; a += 0.5) pts.push([cx + (a * R / 12) * Math.cos(a), cy + (a * R / 12) * Math.sin(a)]);
+  const q = pts.map(z => [Math.max(10, Math.min(990, Math.round(z[0]))), Math.max(10, Math.min(990, Math.round(z[1])))]);
+  const col = Math.floor(Math.random() * 10), sz = 4 + Math.floor(Math.random() * 8);
+  r.strokes.push({ p: p.id, c: col, s: sz, pts: q, turn: r.turn });
+  for (const x of r.players) { send(x.ws, { t: 's0', c: col, s: sz, x: q[0][0], y: q[0][1] }); send(x.ws, { t: 's1', pts: q.slice(1) }); }
+}
+function botsAct(r) {
+  const ph = r.phase, bots = r.players.filter(p => p.bot && p.conn); if (!bots.length && ph !== 'result') return; const stamp = r.round + ph + (r.turn || 0);
+  if (ph === 'draw') { const d = byId(r, r.order[r.turn]); if (d && d.bot) later(r, 2000 + Math.random() * 7000, () => { if (r.phase === 'draw' && r.order[r.turn] === d.id) { drawShape(r, d); if (Math.random() < 0.5) later(r, 800, () => { if (r.phase === 'draw' && r.order[r.turn] === d.id) drawShape(r, d); }); } }); }
+  if (ph === 'discuss') { for (const b of bots) { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) later(r, 5000 + Math.random() * 60000, () => { if (r.phase === 'discuss') { const l = BOT_SAY[Math.floor(Math.random() * BOT_SAY.length)]; for (const q of r.players) send(q.ws, { t: 'chat', from: b.id, text: l[Math.random() < 0.5 ? 0 : 1], kind: 'msg' }); } });
+      later(r, 20000 + Math.random() * 40000, () => { if (r.phase === 'discuss') { b.ready = true; if (live(r).every(x => x.ready)) startVote(r); else broadcast(r); } }); } }
+  if (ph === 'vote' || ph === 'runoff') for (const b of bots) later(r, 2000 + Math.random() * 7000, () => { if (r.phase !== ph) return; const c = (ph === 'runoff' ? r.tied.map(id => byId(r, id)) : live(r)).filter(x => x && x.id !== b.id); if (!c.length) return; r.votes[b.id] = c[Math.floor(Math.random() * c.length)].id; if (live(r).every(x => r.votes[x.id] !== undefined)) tally(r, ph === 'runoff'); else broadcast(r); });
+  if (ph === 'defense') { const a = byId(r, r.accused); if (a && a.bot) later(r, 3000, () => { if (r.phase === 'defense') { const l = BOT_DEF[Math.floor(Math.random() * BOT_DEF.length)]; r.defense = l[Math.random() < 0.5 ? 0 : 1]; broadcast(r); later(r, 4000, () => { if (r.phase === 'defense') { clearTimeout(r.timer); afterDefense(r); } }); } }); }
+  if (ph === 'guess') { const i = byId(r, r.imposter); if (i && i.bot) later(r, 5000 + Math.random() * 8000, () => { if (r.phase === 'guess') { const pool = W.filter(w => w[0] === r.subj[0]); const g = Math.random() < 0.25 ? r.subj[2] : pool[Math.floor(Math.random() * pool.length)][2]; clearTimeout(r.timer); finish(r, null, g); } }); }
+  if (ph === 'result' && r.isPublic && humans(r).length) later(r, 20000, () => { if (r.phase === 'result' && humans(r).length) { r.players = r.players.filter(x => x.conn); while (r.players.length < 4) addBot(r); startRound(r); } });
+}
+setInterval(() => { const open = [...rooms.values()].filter(x => x.isPublic && x.phase === 'lobby' && x.players.length < 6); if (!open.length) makeRoom(true); }, 5000);
 server.listen(PORT, () => console.log('WDT server on', PORT));
