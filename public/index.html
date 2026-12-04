@@ -116,7 +116,7 @@ function phaseEnter(prev,m){
  if(m.phase==='result'){const imp=m.result.imposter===me,win=imp?m.result.impWin:!m.result.impWin;stinger(win?'win':'lose');vib(win?[80,40,80]:300);S.games++;if(imp&&m.result.impWin){S.wi++;S.dayWin=S.dayKey}if(!imp&&!m.result.impWin)S.wn++;if(win)unlock(imp?'bluff':'detective');if(S.games>=1)unlock('first');save()}}
 function unlock(k){if(!S.ach[k]){S.ach[k]=1;save()}}
 function render(){dir();if(!st&&VC.on){VC.on=false;Object.values(VC.pcs).forEach(p=>p.close());VC.pcs={};Object.values(VC.audio).forEach(a=>a.remove());VC.audio={};try{VC.stream.getTracks().forEach(t=>t.stop())}catch(e){}}setTimeout(vcBtn,0);if(!AUTH)return renderAuth();if(screen==='game'&&st){return renderGame()}
- if(screen==='pubset')return renderPubSet();if(screen==='settings')return renderSettings();if(screen==='shop')return renderShop();if(screen==='stats')return renderStats();renderHome()}
+ if(screen==='vip')return renderVip();if(screen==='pubset')return renderPubSet();if(screen==='settings')return renderSettings();if(screen==='shop')return renderShop();if(screen==='stats')return renderStats();renderHome()}
 function head(){return `<h1>${t('title')} <span>${t('title2')}</span></h1>`}
 function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  app.innerHTML=`${head()}<div class="card col"><div style="display:flex;justify-content:center">${avatar(S.av,S.frame,64,MYPIC)}</div><button id="pic" style="width:auto;margin:auto;padding:6px 14px">${at2('photo')}</button><input id="pf" type="file" accept="image/*" hidden><div class="c dim">${ws&&ws.readyState===1?'':'⏳ '+t('conn')}</div>
@@ -125,6 +125,7 @@ function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  <button class="p" id="quick">⚡ ${t('quick')}</button><button id="create">🔒 ${t('create')}</button><button id="pub">🌐 ${at2('pubc')}</button>
  <div class="row"><input id="cd" inputmode="numeric" maxlength="4" placeholder="${t('code')}"><button id="join">${t('join')}</button></div>
  <div id="rl">${roomsHtml()}</div>
+ <button id="vip" style="background:linear-gradient(135deg,#3a2f12,#1b1608);color:#ffd45a;box-shadow:0 5px 0 #0007,inset 0 1px 0 #ffd45a55"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="1.15em" height="1.15em" style="vertical-align:-.2em"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg> VIP · ${at2('soon')}</button>
  <div class="row"><button id="bs">🎨 ${t('shop')}</button><button id="bt">📊 ${t('stats')}</button><button id="bg">⚙ ${t('settings')}</button></div>
  <div class="dim c">${t('daily')}: ${t('dailyt')} ${S.dayWin===dk?'✅':''}</div>`;
  const nm=()=>{S.name=document.getElementById('nm').value.trim();save();return S.name};
@@ -137,8 +138,8 @@ function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  document.getElementById('pub').onclick=()=>{screen='pubset';render()};
  document.querySelectorAll('[data-jc]').forEach(b=>b.onclick=()=>{if(need())send({t:'join',code:b.dataset.jc,name:S.name,av:S.av})});
  document.getElementById('join').onclick=()=>{const n=need();if(n)send({t:'join',code:document.getElementById('cd').value.trim(),name:n,av:S.av})};
- document.getElementById('bg').onclick=()=>{nm();screen='settings';render()};document.getElementById('bs').onclick=()=>{nm();screen='shop';render()};document.getElementById('bt').onclick=()=>{nm();screen='stats';render()}}
-const AT2={en:{pubc:'Create public room',pubt:'Public room settings',players:'Max players',openr:'Open public rooms',none:'No open rooms right now',joinb:'Join',photo:'Profile photo',newroom:'Public room open! Code',mk:'Create & announce'},ar:{pubc:'إنشاء غرفة عامة',pubt:'إعدادات الغرفة العامة',players:'أقصى عدد لاعبين',openr:'الغرف العامة المفتوحة',none:'لا توجد غرف مفتوحة الآن',joinb:'انضم',photo:'صورة الملف',newroom:'غرفة عامة مفتوحة! الرمز',mk:'إنشاء وإعلان'}};
+ document.getElementById('vip').onclick=()=>{screen='vip';render()};document.getElementById('bg').onclick=()=>{nm();screen='settings';render()};document.getElementById('bs').onclick=()=>{nm();screen='shop';render()};document.getElementById('bt').onclick=()=>{nm();screen='stats';render()}}
+const AT2={en:{pubc:'Create public room',pubt:'Public room settings',players:'Max players',openr:'Open public rooms',none:'No open rooms right now',joinb:'Join',soon:'Coming soon',soon2:'Coming in the next update',vipn:'Locked. Nothing can be bought yet.',photo:'Profile photo',newroom:'Public room open! Code',mk:'Create & announce'},ar:{pubc:'إنشاء غرفة عامة',pubt:'إعدادات الغرفة العامة',players:'أقصى عدد لاعبين',openr:'الغرف العامة المفتوحة',none:'لا توجد غرف مفتوحة الآن',joinb:'انضم',soon:'قريبا',soon2:'قريبا في التحديث القادم',vipn:'مقفل. لا يمكن شراء أي شيء حاليا.',photo:'صورة الملف',newroom:'غرفة عامة مفتوحة! الرمز',mk:'إنشاء وإعلان'}};
 const at2=k=>(AT2[S.lang]||AT2.en)[k]||AT2.en[k];
 let MYPIC='';
 let ROOMS=[],seenRooms=new Set(),firstPoll=true;
@@ -151,6 +152,8 @@ let PS={maxP:6,drawSecs:20,discSecs:180};
 function renderPubSet(){app.innerHTML=`<h2>🌐 ${at2('pubt')}</h2><div class="card col grow"><label>${at2('players')}: <b id="v0">${PS.maxP}</b><input type="range" id="p0" min="4" max="6" value="${PS.maxP}"></label><label>${t('drawT')}: <b id="v1">${PS.drawSecs}</b>s<input type="range" id="p1" min="10" max="40" step="5" value="${PS.drawSecs}"></label><label>${t('discT')}: <b id="v2">${PS.discSecs}</b>s<input type="range" id="p2" min="60" max="300" step="30" value="${PS.discSecs}"></label></div><button class="p" id="pmk">${at2('mk')}</button><button id="bk">${t('back')}</button>`;
  [['p0','maxP','v0'],['p1','drawSecs','v1'],['p2','discSecs','v2']].forEach(([i,k,v])=>document.getElementById(i).oninput=e=>{PS[k]=+e.target.value;document.getElementById(v).textContent=PS[k]});
  document.getElementById('bk').onclick=()=>{screen='home';render()};document.getElementById('pmk').onclick=()=>send({t:'create',name:S.name,av:S.av,listed:1,...PS})}
+function renderVip(){const P=S.lang==='ar'?['بطاقة الهروب: حوّل الشك إلى لاعب آخر (للمنتحل)','تخطي دورك','منع لاعب من الرسم']:['Escape card: shift suspicion onto another player (Imposter)','Skip your turn','Stop a player from drawing'];
+ app.innerHTML=`<h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="1.15em" height="1.15em" style="vertical-align:-.2em"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg> VIP</h2><div class="card col grow" style="border:1px solid #ffd45a66"><div class="c" style="color:#ffd45a;font-size:20px;font-weight:800">${at2('soon2')}</div>${P.map(x=>`<div class="card" style="opacity:.75;display:flex;gap:10px;align-items:center"><span style="color:#ffd45a">🔒</span><span>${x}</span></div>`).join('')}<div class="dim c">${at2('vipn')}</div></div><button id="bk" class="p">${t('back')}</button>`;document.getElementById('bk').onclick=()=>{screen='home';render()}}
 function renderSettings(){app.innerHTML=`<h2>⚙ ${t('settings')}</h2><div class="card col grow" style="overflow:auto">
  <label>${t('lang')}<select id="lg"><option value="en">English</option><option value="ar">العربية</option></select></label>
  <label>${t('sfx')} <input type="range" id="sfx" min="0" max="100" value="${S.sfx}"></label><label>${t('music')} <input type="range" id="mu" min="0" max="100" value="${S.music}"></label>
