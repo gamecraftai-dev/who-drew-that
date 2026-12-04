@@ -211,11 +211,11 @@ function handle(ws, m) {
     if (!A.exists(u)) return send(ws, { t: rt, ok: false, m: 'nouser', user: u });
     if (m.t === 'usercheck') return send(ws, { t: 'usercheckres', ok: true, user: u });
     const it = m.items || {}; const o = {};
-    if (it.vip) o.vip = true;
+    if (it.vipDays) o.vipDays = Math.max(1, Math.min(365, it.vipDays | 0)); else if (it.vip) o.vip = true;
     o.coins = Math.max(0, Math.min(100000, it.coins | 0)); o.cards = Math.max(0, Math.min(1000, it.cards | 0));
     const pk = {}; for (const k of ['escape', 'skip', 'block']) { const q = Math.max(0, Math.min(99, (it[k] || 0) | 0)); if (q) pk[k] = q; }
     if (Object.keys(pk).length) o.perks = pk;
-    if (!o.vip && !o.coins && !o.cards && !o.perks) return send(ws, { t: 'giftres', ok: false, m: 'empty', user: u });
+    if (!o.vip && !o.vipDays && !o.coins && !o.cards && !o.perks) return send(ws, { t: 'giftres', ok: false, m: 'empty', user: u });
     const res = A.grant(u, o); console.log('GIFT', A.key(ws.acct.user), 'to', A.key(u), JSON.stringify(o), !!res); return send(ws, { t: 'giftres', ok: !!res, user: u, res }); }
   if (m.t === 'setpic') { if (!ws.acct) return; const v = A.setPic(ws.acct.user, m.data); if (!v) return send(ws, { t: 'autherr', m: 'badpic' }); send(ws, { t: 'picok', pv: v }); if (ws.ctx) broadcast(ws.ctx.r); return; }
   if (m.t === 'signup' || m.t === 'login' || m.t === 'resume') {
@@ -224,7 +224,7 @@ function handle(ws, m) {
     if (o.err) return send(ws, { t: 'autherr', m: o.err });
     ws.acct = o.acct; return send(ws, { t: 'authok', tok: o.tok, profile: { ...A.pub(o.acct), admin: isAdm(o.acct.user), adminpw: (process.env.ADMIN_PASS || '').length >= 6 } });
   }
-  if (['create', 'quick', 'join'].includes(m.t)) { if (!ws.acct) return send(ws, { t: 'autherr', m: 'needlogin' }); m.name = ws.acct.user; ws.sk = Math.max(0, Math.min(8, m.sk | 0)); ws.admOff = !!m.admOff; }
+  if (['create', 'quick', 'join'].includes(m.t)) { if (!ws.acct) return send(ws, { t: 'autherr', m: 'needlogin' }); m.name = ws.acct.user; ws.sk = Math.max(0, Math.min(23, m.sk | 0)); if (ws.sk > 20 && !(ws.acct && A.vipd(ws.acct) > 0)) ws.sk = 0; ws.admOff = !!m.admOff; }
   if (m.t === 'create') { const r = makeRoom(false); r.isListed = !!m.listed; r.maxP = Math.max(4, Math.min(6, +m.maxP || 6)); if (m.drawSecs) r.settings.drawSecs = Math.max(MIN_DRAW, Math.min(40, +m.drawSecs)); if (m.discSecs) r.settings.discSecs = Math.max(MIN_DISC, Math.min(300, +m.discSecs)); return join(ws, r, m.name, m.av); }
   if (m.t === 'quick') { let r = [...rooms.values()].find(x => x.isPublic && x.phase === 'lobby' && x.players.length < 6) || makeRoom(true); return join(ws, r, m.name, m.av); }
   if (m.t === 'join') { const r = rooms.get(String(m.code)); if (!r) return send(ws, { t: 'err', m: 'noroom' }); return join(ws, r, m.name, m.av); }
