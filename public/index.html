@@ -218,7 +218,7 @@ function renderGame(){const ph=st.phase;let h='';
  if(ph==='lobby'){const isH=st.host===me,s=st.settings;
   h=`<h2>${t('lobby')} <span class="dim">${t('room')} #${st.code}</span></h2><div class="card"><div class="dim">${t('players')} ${st.players.length}/6</div><div class="pl">${st.players.map(p=>chip(p)).join('')}</div></div>
   <div class="card col grow" style="overflow:auto">${isH?`<label>${t('drawT')}: <b id="v1">${s.drawSecs}</b>s<input type="range" id="s1" min="10" max="40" step="5" value="${s.drawSecs}"></label><label>${t('discT')}: <b id="v2">${s.discSecs}</b>s<input type="range" id="s2" min="30" max="300" step="30" value="${s.discSecs}"></label>
-  <label>${t('rounds')}<select id="s3">${[1,2,3].map(n=>`<option ${n===s.rounds?'selected':''}>${n}</option>`).join('')}</select></label><label>${t('category')}<select id="s5"><option value="all">${t('all')}</option>${['Animal','Object','Food','Place','Job','Nature'].map(c=>`<option ${c===s.cat?'selected':''}>${c}</option>`).join('')}</select></label>
+  <label>${t('rounds')}<select id="s3">${[1,2,3].map(n=>`<option ${n===s.rounds?'selected':''}>${n}</option>`).join('')}</select></label><label>${t('category')}<select id="s5"><option value="all">${t('all')}</option>${['Animal','Object','Food','Place','Job','Nature','Sport','Technology','Clothing','Transport','Music','Space'].map(c=>`<option ${c===s.cat?'selected':''}>${c}</option>`).join('')}</select></label>
   <label><input type="checkbox" id="s6" style="width:auto" ${s.wc?'checked':''}> ${at2('wc')}</label>
   <label><input type="checkbox" id="s7" style="width:auto" ${s.qz?'checked':''}> ${at2('qz')}</label>
   <label><input type="checkbox" id="s8" style="width:auto" ${s.cp?'checked':''}> ${at2('cp')}</label>
