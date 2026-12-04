@@ -64,12 +64,26 @@ const stinger=k=>{if(k==='win'){[523,659,784].forEach((f,i)=>setTimeout(()=>beep
 let musicOn=false,musicT;function music(){if(musicOn||!S.music)return;musicOn=true;const notes=[110,0,131,0,98,0,123,0];let i=0;musicT=setInterval(()=>{const n=notes[i++%8];if(n&&S.music)beep(n,.7,.09*S.music/40,'triangle')},600)}
 // net
 function connect(){const p=location.protocol==='https:'?'wss':'ws';ws=new WebSocket(p+'://'+location.host);
-ws.onopen=()=>{connTries=0;const tk=sessionStorage.wdtTok||localStorage.wdtTok;if(tk&&(st||wantRejoin))send({t:'rejoin',token:tk});if(pendingMsg){send(pendingMsg);pendingMsg=null}render()};
+ws.onopen=()=>{connTries=0;if(localStorage.wdtAT&&localStorage.wdtUser)send({t:'resume',user:localStorage.wdtUser,tok:localStorage.wdtAT});const tk=sessionStorage.wdtTok||localStorage.wdtTok;if(tk&&(st||wantRejoin))send({t:'rejoin',token:tk});if(pendingMsg){send(pendingMsg);pendingMsg=null}render()};
 ws.onmessage=e=>onMsg(JSON.parse(e.data));
 ws.onclose=()=>{setTimeout(connect,Math.min(4000,500*++connTries));render()}}
 function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));else{pendingMsg=o;}}
 setInterval(()=>{if(ws&&ws.readyState===1)send({t:'ping'})},20000);
+let AUTH=null,authMode=localStorage.wdtAcct?'login':'signup',authErr='';
+const AT={en:{profile:'Create your profile',login:'Log in',user:'Username',city:'City',country:'Country',age:'Age',pass:'Password',pass2:'Confirm password',go:'Save profile',have:'I already have an account',newacc:'Create new account',goin:'Log in',baduser:'Username: 3+ letters/numbers',badpass:'Password: 6+ characters',taken:'Username taken',nouser:'No such user',badlogin:'Wrong username or password',slow:'Too many tries, wait a minute',mismatch:'Passwords do not match',needlogin:'Log in first',setpass:'Now set a password so you can log back in later'},ar:{profile:'أنشئ ملفك الشخصي',login:'تسجيل الدخول',user:'اسم المستخدم',city:'المدينة',country:'الدولة',age:'العمر',pass:'كلمة المرور',pass2:'تأكيد كلمة المرور',go:'حفظ الملف',have:'لدي حساب بالفعل',newacc:'إنشاء حساب جديد',goin:'دخول',baduser:'اسم المستخدم: 3 أحرف أو أرقام على الأقل',badpass:'كلمة المرور: 6 أحرف على الأقل',taken:'الاسم مستخدم',nouser:'المستخدم غير موجود',badlogin:'اسم المستخدم أو كلمة المرور خاطئة',slow:'محاولات كثيرة، انتظر دقيقة',mismatch:'كلمتا المرور غير متطابقتين',needlogin:'سجّل الدخول أولا',setpass:'الآن اختر كلمة مرور لتتمكن من الدخول لاحقا'}};
+const at=k=>(AT[S.lang]||AT.en)[k]||AT.en[k]||k;
+function renderAuth(){const su=authMode==='signup';
+ app.innerHTML=`${head()}<div class="card col"><h2>${su?at('profile'):at('login')}</h2><input id="au" maxlength="16" autocomplete="username" placeholder="${at('user')}" value="${esc(localStorage.wdtUser||'')}">
+ ${su?`<div class="row"><input id="ac" maxlength="30" placeholder="${at('city')}"><input id="ao" maxlength="30" placeholder="${at('country')}"></div><input id="aa" type="number" inputmode="numeric" min="5" max="99" placeholder="${at('age')}"><div class="dim">${at('setpass')}</div>`:''}
+ <input id="ap" type="password" autocomplete="${su?'new-password':'current-password'}" placeholder="${at('pass')}">${su?`<input id="ap2" type="password" autocomplete="new-password" placeholder="${at('pass2')}">`:''}
+ <div class="c" style="color:#ff6b81">${authErr}</div><button class="p" id="ago">${su?at('go'):at('goin')}</button><button id="asw">${su?at('have'):at('newacc')}</button></div>`;
+ document.getElementById('asw').onclick=()=>{authMode=su?'login':'signup';authErr='';renderAuth()};
+ document.getElementById('ago').onclick=()=>{const g=i=>document.getElementById(i)?document.getElementById(i).value:'';const user=g('au').trim(),pass=g('ap');
+  if(su&&pass!==g('ap2')){authErr=at('mismatch');return renderAuth()}localStorage.wdtUser=user;authErr='';
+  send(su?{t:'signup',user,pass,city:g('ac'),country:g('ao'),age:+g('aa'),av:S.av}:{t:'login',user,pass})}}
 function onMsg(m){
+ if(m.t==='authok'){AUTH=m.profile;S.name=m.profile.user;localStorage.wdtAcct=1;localStorage.wdtAT=m.tok;localStorage.wdtUser=m.profile.user;save();authErr='';return render()}
+ if(m.t==='autherr'){if(m.m==='badlogin'&&localStorage.wdtAT&&!AUTH){delete localStorage.wdtAT}authErr=at(m.m);return render()}
  if(m.t==='joined'){me=m.id;localStorage.wdtTok=m.token;sessionStorage.wdtTok=m.token;wantRejoin=true}
  else if(m.t==='err'){toast(t('err')[m.m]||m.m);if(m.m==='norejoin'){st=null;me=null;wantRejoin=null;localStorage.removeItem('wdtTok');sessionStorage.removeItem('wdtTok');screen='home';render()}}
  else if(m.t==='state'){const prev=st;clockOff=m.now-Date.now();st=m;screen='game';
@@ -87,7 +101,7 @@ function phaseEnter(prev,m){
  if(m.phase==='draw'&&m.turn.drawer===me)vib([100,60,100]);
  if(m.phase==='result'){const imp=m.result.imposter===me,win=imp?m.result.impWin:!m.result.impWin;stinger(win?'win':'lose');vib(win?[80,40,80]:300);S.games++;if(imp&&m.result.impWin){S.wi++;S.dayWin=S.dayKey}if(!imp&&!m.result.impWin)S.wn++;if(win)unlock(imp?'bluff':'detective');if(S.games>=1)unlock('first');save()}}
 function unlock(k){if(!S.ach[k]){S.ach[k]=1;save()}}
-function render(){dir();if(screen==='game'&&st){return renderGame()}
+function render(){dir();if(!AUTH)return renderAuth();if(screen==='game'&&st){return renderGame()}
  if(screen==='settings')return renderSettings();if(screen==='shop')return renderShop();if(screen==='stats')return renderStats();renderHome()}
 function head(){return `<h1>${t('title')} <span>${t('title2')}</span></h1>`}
 function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;

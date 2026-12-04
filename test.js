@@ -1,8 +1,8 @@
 const WebSocket=require('ws');const URL='ws://localhost:8099';
 const N=5,cl=[];let code=null,log=[];
 function mk(i){return new Promise(res=>{const ws=new WebSocket(URL);const c={ws,i,id:null,st:null,tok:null,chat:0,strokes:0};
- ws.on('open',()=>{ws.send(JSON.stringify(i===0?{t:'create',name:'P'+i}:{t:'join',code,name:'P'+i}))});
- ws.on('message',d=>{const m=JSON.parse(d);if(m.t==='joined'){c.id=m.id;c.tok=m.token;if(i===0)code=m.code;res(c)}if(m.t==='state'){c.st=m;react(c)}if(m.t==='s0')c.strokes++;if(m.t==='chat')c.chat++;if(m.t==='err')log.push('ERR '+m.m)});cl.push(c)})}
+ ws.on('open',()=>{ws.send(JSON.stringify({t:'signup',user:'tp'+i+Date.now()%100000,pass:'secret12'}))});
+ ws.on('message',d=>{const m=JSON.parse(d);if(m.t==='authok')ws.send(JSON.stringify(i===0?{t:'create'}:{t:'join',code}));if(m.t==='autherr')log.push('AUTHERR '+m.m);if(m.t==='joined'){c.id=m.id;c.tok=m.token;if(i===0)code=m.code;res(c)}if(m.t==='state'){c.st=m;react(c)}if(m.t==='s0')c.strokes++;if(m.t==='chat')c.chat++;if(m.t==='err')log.push('ERR '+m.m)});cl.push(c)})}
 const done={};function react(c){const s=c.st,ph=s.phase,k=ph+(s.turn?s.turn.i:'')+c.i;if(done[k])return;
  if(ph==='draw'&&s.turn.drawer===c.id){done[k]=1;c.ws.send(JSON.stringify({t:'s0',c:1,s:5,x:100,y:100}));c.ws.send(JSON.stringify({t:'s1',pts:[[200,200],[300,300]]}))}
  if(ph==='discuss'){done[k]=1;c.ws.send(JSON.stringify({t:'chat',text:'hello'}));c.ws.send(JSON.stringify({t:'ready'}))}

@@ -2,11 +2,13 @@
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { W, clean } = require('./words');
+const A = require('./accounts'); A.load();
 const PORT = process.env.PORT || 8080;
 const MIME = { '.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json' };
 const server = http.createServer((req, res) => {
   let u = req.url.split('?')[0];
   if (u === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true,rooms:rooms.size,up:Math.round(process.uptime())})); }
+  if (u === '/rooms') { res.writeHead(200, {'content-type':'application/json','cache-control':'no-store','access-control-allow-origin':'*'}); return res.end(JSON.stringify(listPublic())); }
   if (u === '/ice') { let ice = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]; try { if (process.env.TURN_JSON) ice = ice.concat(JSON.parse(process.env.TURN_JSON)); } catch {} res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'}); return res.end(JSON.stringify(ice)); }
   if (u === '/') u = '/index.html';
   const f = path.join(__dirname, 'public', path.normalize(u).replace(/^(\.\.[/\\])+/, ''));
@@ -154,7 +156,14 @@ wss.on('connection', ws => {
 });
 function handle(ws, m) {
   if (m.t === 'ping') return send(ws, { t: 'pong' });
-  if (m.t === 'create') { const r = makeRoom(false); return join(ws, r, m.name, m.av); }
+  if (m.t === 'signup' || m.t === 'login' || m.t === 'resume') {
+    const now0 = Date.now(); ws.authN = (ws.authN || []).filter(x => now0 - x < 60000); if (ws.authN.length >= 8) return send(ws, { t: 'autherr', m: 'slow' }); ws.authN.push(now0);
+    let o; if (m.t === 'resume') { const a = A.byToken(m.user, m.tok); o = a ? { acct: a, tok: m.tok } : { err: 'badlogin' }; } else o = m.t === 'signup' ? A.signup(m) : A.login(m);
+    if (o.err) return send(ws, { t: 'autherr', m: o.err });
+    ws.acct = o.acct; return send(ws, { t: 'authok', tok: o.tok, profile: A.pub(o.acct) });
+  }
+  if (['create', 'quick', 'join'].includes(m.t)) { if (!ws.acct) return send(ws, { t: 'autherr', m: 'needlogin' }); m.name = ws.acct.user; }
+  if (m.t === 'create') { const r = makeRoom(false); if (m.settings) { /* host settings applied in lobby via 'settings' msg */ } r.isListed = !!m.listed; return join(ws, r, m.name, m.av); }
   if (m.t === 'quick') { let r = [...rooms.values()].find(x => x.isPublic && x.phase === 'lobby' && x.players.length < 6) || makeRoom(true); return join(ws, r, m.name, m.av); }
   if (m.t === 'join') { const r = rooms.get(String(m.code)); if (!r) return send(ws, { t: 'err', m: 'noroom' }); return join(ws, r, m.name, m.av); }
   if (m.t === 'rejoin') {
@@ -228,4 +237,5 @@ function botsAct(r) {
   if (ph === 'result' && r.isPublic && humans(r).length) later(r, 20000, () => { if (r.phase === 'result' && humans(r).length) { r.players = r.players.filter(x => x.conn); while (r.players.length < 4) addBot(r); startRound(r); } });
 }
 setInterval(() => { const open = [...rooms.values()].filter(x => x.isPublic && x.phase === 'lobby' && x.players.length < 6); if (!open.length) makeRoom(true); }, 5000);
+function listPublic() { return [...rooms.values()].filter(x => (x.isPublic || x.isListed) && x.phase === 'lobby' && x.players.length < 6 && humans(x).length).map(x => ({ code: x.code, n: x.players.length, host: (byId(x, x.hostId) || {}).name })); }
 server.listen(PORT, () => console.log('WDT server on', PORT));
