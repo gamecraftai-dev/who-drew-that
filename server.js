@@ -30,6 +30,8 @@ const HOST = {
   draw: [["Draw. Carefully. Or not.","ارسم. بتأنٍ. أو لا."],["The pencil never lies. People do.","القلم لا يكذب. الناس يكذبون."]],
   discuss: [["That last line was suspicious...","ذاك الخط الأخير كان مريبا..."],["Talk. Accuse. Sweat.","تكلموا. اتهموا. اعرقوا."]],
   vote: [["Choose wisely.","اختاروا بحكمة."]],
+  quiz: [["Answer honestly. Or don't.","جاوب بصدق. أو لا."],["The Imposter is bluffing right now.","المحتال يمثّل الآن."]],
+  copy: [["Copy it. Every line counts.","قلّدها. كل خط مهم."]],
   caught: [["The mask drops!","سقط القناع!"]],
   fooled: [["The Imposter fooled you all.","المحتال خدعكم جميعا."]]
 };
@@ -39,7 +41,7 @@ const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(
 
 function makeRoom(isPublic) {
   const r = { code: newCode(), hostId: null, players: [], phase: 'lobby', ends: 0, timer: null, isPublic: !!isPublic,
-    settings: { drawSecs: 20, discSecs: 180, rounds: 1, hint: true, cat: 'all' },
+    settings: { drawSecs: 20, discSecs: 180, rounds: 1, hint: true, cat: 'all', qz: false, cp: false }, customWords: null,
     strokes: [], order: [], turn: 0, votes: {}, tied: null, accused: null, imposter: null, subj: null, round: 0, result: null, host: null, used: new Set(), emptySince: 0 };
   rooms.set(r.code, r); return r;
 }
@@ -62,10 +64,13 @@ function view(r, p) {
     else { you.subject = { en: r.subj[2], ar: r.subj[3] }; you.facts = { en: r.subj[6], ar: r.subj[7] }; }
   }
   const o = { t: 'state', now: now(), code: r.code, phase: r.phase, ends: r.ends, host: r.hostId, settings: r.settings, round: r.round,
-    players: r.players.map(x => ({ id: x.id, name: x.name, av: x.av, score: x.score, conn: x.conn, adm: isAdm(x.ak), pic: x.ak && A.picv(x.ak) ? x.ak + '.' + A.picv(x.ak) : (x.sk ? 'sk.' + x.sk : ''), bot: !!x.bot, voice: !!x.voice, ready: !!x.ready, voted: r.votes[x.id] !== undefined })),
+    players: r.players.map(x => ({ id: x.id, name: x.name, av: x.av, score: x.score, conn: x.conn, adm: isAdm(x.ak) && !x.admOff, pic: x.ak && A.picv(x.ak) ? x.ak + '.' + A.picv(x.ak) : (x.sk ? 'sk.' + x.sk : ''), bot: !!x.bot, voice: !!x.voice, ready: !!x.ready, voted: r.votes[x.id] !== undefined })),
     you, turn: r.phase === 'draw' ? { i: r.turn, n: r.order.length, drawer: r.order[r.turn] } : undefined,
     hostLine: r.host, tied: r.tied, accused: r.accused, lobbyEnds: r.lobbyEnds || 0, pub: r.isPublic };
   if (r.phase === 'wc' || r.phase === 'wcr') { o.wc = { letter: r.wcLetter, sent: r.wcWords && r.wcWords[p.id] !== undefined }; if (r.phase === 'wcr') o.wcRes = r.wcRes; }
+  if (r.phase === 'quiz' || r.phase === 'quizr') { o.quiz = { q: { en: r.qzQ.q[0], ar: r.qzQ.q[1] }, sent: r.qzAns && r.qzAns[p.id] !== undefined }; if (r.phase === 'quizr') o.quizRes = r.qzRes; }
+  if (r.phase === 'copy') o.copy = { by: r.copyBy, ghost: r.origStrokes || [] };
+  o.custom = r.customWords ? r.customWords.length : 0;
   if (r.phase === 'result' || r.phase === 'guess') {
     o.accused = r.accused;
     if (r.phase === 'result') o.result = { ...r.result, subject: { en: r.subj[2], ar: r.subj[3] }, fact: r.fact, imposter: r.imposter };
@@ -77,31 +82,53 @@ function view(r, p) {
 }
 function broadcast(r) { for (const p of r.players) send(p.ws, view(r, p)); }
 function startRound(r) {
-  const cands = W.filter(w => !r.used.has(w[2]) && (r.settings.cat === 'all' || w[0] === r.settings.cat));
+  const isCustom = r.customWords && r.customWords.length >= 3;
+  let cands = W.filter(w => !r.used.has(w[2]) && (r.settings.cat === 'all' || w[0] === r.settings.cat));
+  if (isCustom) { const cw = r.customWords.filter(w => !r.used.has('c:' + w)); const wp = cw.length ? cw : r.customWords; if (!cw.length) r.customWords.forEach(w => r.used.delete('c:' + w)); const w = pick(wp); cands = [['Custom', 'مخصص', w, w, '', '', CF[0], CF[1]]]; }
   const pool = cands.length ? cands : W; if (!cands.length) r.used.clear();
-  r.subj = pick(pool); r.used.add(r.subj[2]);
+  r.subj = pick(pool); r.used.add(isCustom ? 'c:' + r.subj[2] : r.subj[2]);
   const ps = live(r); r.imposter = pick(ps).id; r.round++; r.fi = Math.floor(Math.random()*3); r.fact = { en: r.subj[6][r.fi], ar: r.subj[7][r.fi] }; r.strokes = []; r.votes = {}; r.tied = null; r.accused = null; r.result = null; r.defense = null; r.votesFinal = null;
   r.players.forEach(p => p.ready = false);
   const order = shuffle(ps.map(p => p.id)); r.order = []; for (let i = 0; i < r.settings.rounds; i++) r.order.push(...order);
   r.turn = 0; r.host = host('reveal');
   r.players.forEach(p => send(p.ws, { t: 'clear' }));
-  setPhase(r, 'reveal', 7);
+  setPhase(r, 'reveal', T.reveal);
 }
 const WC_EN = 'ABCDEFGHIKLMNOPRSTW'.split(''), WC_AR = 'ابتجحدرسشعفقكلمنهوي'.split('');
 const BW = { en: { A: ['apple', 'ant'], B: ['banana', 'bird'], C: ['cat', 'car'], D: ['dog', 'door'], E: ['egg', 'eagle'], F: ['fish', 'fire'], G: ['grape', 'goat'], H: ['house', 'horse'], I: ['ice', 'island'], K: ['king', 'kite'], L: ['lion', 'lamp'], M: ['moon', 'milk'], N: ['night', 'nose'], O: ['orange', 'owl'], P: ['pizza', 'pen'], R: ['river', 'rose'], S: ['sun', 'star'], T: ['tree', 'tiger'], W: ['water', 'wolf'] }, ar: { 'ا': ['أسد', 'أرنب'], 'ب': ['بحر', 'بطة'], 'ت': ['تفاح', 'تمر'], 'ج': ['جمل', 'جبل'], 'ح': ['حصان', 'حليب'], 'د': ['دجاجة', 'دب'], 'ر': ['رمان', 'ريح'], 'س': ['سمك', 'سماء'], 'ش': ['شمس', 'شجرة'], 'ع': ['عصفور', 'عنب'], 'ف': ['فيل', 'فراشة'], 'ق': ['قمر', 'قطة'], 'ك': ['كلب', 'كتاب'], 'ل': ['ليمون', 'لبن'], 'م': ['موز', 'ماء'], 'ن': ['نجمة', 'نمر'], 'ه': ['هلال', 'هدية'], 'و': ['وردة', 'ولد'], 'ي': ['يد', 'يمام'] } };
 const normW = w => String(w || '').trim().toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا');
-function startWC(r) { r.settings.wcl = r.settings.wcl || 'en'; const set = r.settings.wcl === 'ar' ? WC_AR : WC_EN; r.wcLetter = pick(set); r.wcWords = {}; r.wcRes = null; setPhase(r, 'wc', 20); }
+const CF = [["This word was chosen by your room host.", "Anyone can fake a drawing.", "Trust no one."], ["هذه الكلمة اختارها مضيف الغرفة.", "أي شخص يمكنه تزييف رسمة.", "لا تثق بأحد."]];
+const QZ = [
+  { q: ["What color is it?", "ما لونه؟"], en: ['red', 'blue', 'green', 'black', 'white', 'yellow'], ar: ['أحمر', 'أزرق', 'أخضر', 'أسود', 'أبيض', 'أصفر'] },
+  { q: ["Where do you find it?", "أين تجده؟"], en: ['at home', 'outside', 'in the city', 'everywhere', 'in the kitchen'], ar: ['في البيت', 'في الخارج', 'في المدينة', 'في كل مكان', 'في المطبخ'] },
+  { q: ["Is it big or small?", "هل هو كبير أم صغير؟"], en: ['big', 'small', 'medium', 'huge', 'tiny'], ar: ['كبير', 'صغير', 'متوسط', 'ضخم', 'صغير جدا'] },
+  { q: ["When do you use it?", "متى تستعمله؟"], en: ['every day', 'at night', 'in summer', 'rarely', 'when hungry'], ar: ['كل يوم', 'في الليل', 'في الصيف', 'نادرا', 'عند الجوع'] },
+  { q: ["How does it feel?", "ما ملمسه؟"], en: ['soft', 'hard', 'smooth', 'rough', 'warm'], ar: ['ناعم', 'صلب', 'أملس', 'خشن', 'دافئ'] },
+  { q: ["Would you want one?", "هل تريد واحدا؟"], en: ['yes!', 'no way', 'maybe', 'already have one'], ar: ['نعم!', 'أبدا', 'ربما', 'عندي واحد'] }
+];
+const T = { reveal: +process.env.T_REVEAL || 7, quiz: +process.env.T_QUIZ || 25, quizr: +process.env.T_QUIZR || 8, copy: +process.env.T_COPY || 30, vote: +process.env.T_VOTE || 40, runoff: +process.env.T_RUNOFF || 15, defense: +process.env.T_DEFENSE || 20, guess: +process.env.T_GUESS || 20, wc: +process.env.T_WC || 20, wcr: +process.env.T_WCR || 7 };
+const MIN_DRAW = +process.env.T_MINDRAW || 10;
+const MIN_DISC = +process.env.T_MINDISC || 30;
+const LOBBY_MS = +process.env.T_LOBBY || 15000;
+function startQuiz(r) { r.qzQ = pick(QZ); r.qzAns = {}; r.qzRes = null; r.host = host('quiz'); setPhase(r, 'quiz', T.quiz); }
+function showQuiz(r) { r.qzRes = live(r).map(p => ({ id: p.id, ans: (r.qzAns[p.id] || '').slice(0, 30) })); setPhase(r, 'quizr', T.quizr); }
+function startCopy(r) { r.copyBy = pick(live(r)).id; r.origStrokes = r.strokes; r.strokes = []; r.host = host('copy'); for (const p of r.players) send(p.ws, { t: 'clear' }); setPhase(r, 'copy', T.copy); }
+function endCopy(r) { r.strokes = r.origStrokes || r.strokes; r.origStrokes = null; for (const p of r.players) send(p.ws, { t: 'strokes', s: r.strokes }); r.host = host('discuss'); setPhase(r, 'discuss', r.settings.discSecs); }
+function startWC(r) { r.settings.wcl = r.settings.wcl || 'en'; const set = r.settings.wcl === 'ar' ? WC_AR : WC_EN; r.wcLetter = pick(set); r.wcWords = {}; r.wcRes = null; setPhase(r, 'wc', T.wc); }
 function scoreWC(r) {
   const L = normW(r.wcLetter), cnt = {}, items = [];
   for (const p of live(r)) { const w = normW(r.wcWords[p.id]); const ok = w.length >= 2 && w[0] === L && /^[\p{L}]+$/u.test(w); items.push({ id: p.id, word: (r.wcWords[p.id] || '').slice(0, 20), w, ok }); if (ok) cnt[w] = (cnt[w] || 0) + 1; }
   for (const it of items) { it.pts = !it.ok ? 0 : cnt[it.w] === 1 ? 3 : 1; const p = byId(r, it.id); if (p) p.score += it.pts; delete it.w; delete it.ok; }
-  r.wcRes = items; setPhase(r, 'wcr', 7);
+  r.wcRes = items; setPhase(r, 'wcr', T.wcr);
 }
 function onTimeout(r) {
   switch (r.phase) {
-    case 'reveal': if (r.settings.wc) startWC(r); else { r.host = host('draw'); startTurn(r); } break;
+    case 'reveal': if (r.settings.wc) startWC(r); else if (r.settings.qz) startQuiz(r); else { r.host = host('draw'); startTurn(r); } break;
     case 'wc': scoreWC(r); break;
-    case 'wcr': r.host = host('draw'); startTurn(r); break;
+    case 'wcr': if (r.settings.qz) startQuiz(r); else { r.host = host('draw'); startTurn(r); } break;
+    case 'quiz': showQuiz(r); break;
+    case 'quizr': r.host = host('draw'); startTurn(r); break;
+    case 'copy': endCopy(r); break;
     case 'draw': nextTurn(r); break;
     case 'discuss': startVote(r); break;
     case 'vote': tally(r); break;
@@ -114,21 +141,21 @@ function onTimeout(r) {
 function startTurn(r) { setPhase(r, 'draw', r.settings.drawSecs); }
 function nextTurn(r) {
   r.turn++;
-  if (r.turn >= r.order.length) { r.host = host('discuss'); setPhase(r, 'discuss', r.settings.discSecs); }
+  if (r.turn >= r.order.length) { if (r.settings.cp) return startCopy(r); r.host = host('discuss'); setPhase(r, 'discuss', r.settings.discSecs); }
   else { r.host = null; setPhase(r, 'draw', r.settings.drawSecs); }
 }
-function startVote(r) { r.votes = {}; r.tied = null; r.host = host('vote'); setPhase(r, 'vote', 40); }
+function startVote(r) { r.votes = {}; r.tied = null; r.host = host('vote'); setPhase(r, 'vote', T.vote); }
 function tally(r, runoff) {
   const cnt = {}; for (const v of Object.values(r.votes)) cnt[v] = (cnt[v] || 0) + 1;
   const max = Math.max(0, ...Object.values(cnt)); const top = Object.keys(cnt).filter(k => cnt[k] === max);
   r.votesFinal = { ...r.votes };
   if (top.length === 1) { r.accused = top[0]; return startDefense(r); }
-  if (!runoff && top.length > 1) { r.tied = top; r.votes = {}; return setPhase(r, 'runoff', 15); }
+  if (!runoff && top.length > 1) { r.tied = top; r.votes = {}; return setPhase(r, 'runoff', T.runoff); }
   r.accused = null; finish(r, 'tie');
 }
-function startDefense(r) { r.defense = null; setPhase(r, 'defense', 20); }
+function startDefense(r) { r.defense = null; setPhase(r, 'defense', T.defense); }
 function afterDefense(r) {
-  if (r.accused === r.imposter) { r.host = host('caught'); setPhase(r, 'guess', 20); }
+  if (r.accused === r.imposter) { r.host = host('caught'); setPhase(r, 'guess', T.guess); }
   else finish(r, 'wrong');
 }
 function finish(r, why, guess) {
@@ -151,7 +178,7 @@ function join(ws, r, name, av) {
   if (r.phase !== 'lobby') return send(ws, { t: 'err', m: 'started' });
   if (r.players.length >= (r.maxP || 6)) { const b = r.players.find(x => x.bot); if (b) r.players = r.players.filter(x => x !== b); else return send(ws, { t: 'err', m: 'full' }); }
   const nm = clean(name); if (!nm || !nm.trim()) return send(ws, { t: 'err', m: 'name' });
-  const p = { id: rid(), token: rid() + rid(), name: nm.trim().slice(0, 14), av: (av | 0) % 12, ws, conn: true, score: 0, sk: ws.sk | 0, ak: ws.acct ? A.key(ws.acct.user) : '' };
+  const p = { id: rid(), token: rid() + rid(), name: nm.trim().slice(0, 14), av: (av | 0) % 12, ws, conn: true, score: 0, sk: ws.sk | 0, ak: ws.acct ? A.key(ws.acct.user) : '', admOff: !!ws.admOff };
   r.players.push(p); if (!r.hostId) r.hostId = p.id;
   ws.ctx = { r, p }; send(ws, { t: 'joined', token: p.token, id: p.id, code: r.code }); broadcast(r); lobbyCheck(r);
 }
@@ -183,8 +210,8 @@ function handle(ws, m) {
     if (o.err) return send(ws, { t: 'autherr', m: o.err });
     ws.acct = o.acct; return send(ws, { t: 'authok', tok: o.tok, profile: { ...A.pub(o.acct), admin: isAdm(o.acct.user) } });
   }
-  if (['create', 'quick', 'join'].includes(m.t)) { if (!ws.acct) return send(ws, { t: 'autherr', m: 'needlogin' }); m.name = ws.acct.user; ws.sk = Math.max(0, Math.min(8, m.sk | 0)); }
-  if (m.t === 'create') { const r = makeRoom(false); r.isListed = !!m.listed; r.maxP = Math.max(4, Math.min(6, +m.maxP || 6)); if (m.drawSecs) r.settings.drawSecs = Math.max(10, Math.min(40, +m.drawSecs)); if (m.discSecs) r.settings.discSecs = Math.max(30, Math.min(300, +m.discSecs)); return join(ws, r, m.name, m.av); }
+  if (['create', 'quick', 'join'].includes(m.t)) { if (!ws.acct) return send(ws, { t: 'autherr', m: 'needlogin' }); m.name = ws.acct.user; ws.sk = Math.max(0, Math.min(8, m.sk | 0)); ws.admOff = !!m.admOff; }
+  if (m.t === 'create') { const r = makeRoom(false); r.isListed = !!m.listed; r.maxP = Math.max(4, Math.min(6, +m.maxP || 6)); if (m.drawSecs) r.settings.drawSecs = Math.max(MIN_DRAW, Math.min(40, +m.drawSecs)); if (m.discSecs) r.settings.discSecs = Math.max(MIN_DISC, Math.min(300, +m.discSecs)); return join(ws, r, m.name, m.av); }
   if (m.t === 'quick') { let r = [...rooms.values()].find(x => x.isPublic && x.phase === 'lobby' && x.players.length < 6) || makeRoom(true); return join(ws, r, m.name, m.av); }
   if (m.t === 'join') { const r = rooms.get(String(m.code)); if (!r) return send(ws, { t: 'err', m: 'noroom' }); return join(ws, r, m.name, m.av); }
   if (m.t === 'rejoin') {
@@ -195,19 +222,23 @@ function handle(ws, m) {
   const c = ws.ctx; if (!c) return; const { r, p } = c;
   switch (m.t) {
     case 'settings': if (r.hostId !== p.id || r.phase !== 'lobby') return; const s = m.s || {};
-      r.settings.drawSecs = Math.min(40, Math.max(10, s.drawSecs | 0 || 20)); r.settings.discSecs = Math.min(300, Math.max(30, s.discSecs | 0 || 180));
+      r.settings.drawSecs = Math.min(40, Math.max(MIN_DRAW, s.drawSecs | 0 || 20)); r.settings.discSecs = Math.min(300, Math.max(MIN_DISC, s.discSecs | 0 || 180));
       r.settings.rounds = Math.min(3, Math.max(1, s.rounds | 0 || 1)); r.settings.hint = !!s.hint; r.settings.wc = !!s.wc; r.settings.wcl = s.wcl === 'ar' ? 'ar' : 'en';
-      r.settings.cat = ['all', ...new Set(W.map(w => w[0]))].includes(s.cat) ? s.cat : 'all'; return broadcast(r);
+      r.settings.cat = ['all', ...new Set(W.map(w => w[0]))].includes(s.cat) ? s.cat : 'all';
+      r.settings.qz = !!s.qz; r.settings.cp = !!s.cp;
+      if (s.custom !== undefined) { const list = [...new Set(String(s.custom || '').split(/[\n,،;]/).map(w => clean(w).trim().slice(0, 24)).filter(w => w.length >= 2))].slice(0, 24); r.customWords = list.length >= 3 ? list : null; }
+      return broadcast(r);
     case 'start': if (r.hostId !== p.id || (r.phase !== 'lobby' && r.phase !== 'result')) return;
       if (live(r).length < 4) return send(ws, { t: 'err', m: 'need4' });
       if (r.phase === 'result') r.players = r.players.filter(x => x.conn);
       return startRound(r);
-    case 's0': if (r.phase !== 'draw' || r.order[r.turn] !== p.id) return; r.strokes.push({ p: p.id, c: m.c | 0, s: Math.min(24, Math.max(2, m.s | 0)), pts: [[m.x | 0, m.y | 0]], turn: r.turn }); return fan(r, p, { t: 's0', c: m.c | 0, s: Math.min(24, Math.max(2, m.s | 0)), x: m.x | 0, y: m.y | 0 });
-    case 's1': { if (r.phase !== 'draw' || r.order[r.turn] !== p.id) return; const st = r.strokes[r.strokes.length - 1]; if (!st || st.p !== p.id || !Array.isArray(m.pts)) return;
+    case 's0': if (!drawOK(r, p)) return; r.strokes.push({ p: p.id, c: m.c | 0, s: Math.min(24, Math.max(2, m.s | 0)), pts: [[m.x | 0, m.y | 0]], turn: r.turn }); return fan(r, p, { t: 's0', c: m.c | 0, s: Math.min(24, Math.max(2, m.s | 0)), x: m.x | 0, y: m.y | 0 });
+    case 's1': { if (!drawOK(r, p)) return; const st = r.strokes[r.strokes.length - 1]; if (!st || st.p !== p.id || !Array.isArray(m.pts)) return;
       const pts = m.pts.slice(0, 40).map(q => [q[0] | 0, q[1] | 0]); if (st.pts.length < 2000) st.pts.push(...pts); return fan(r, p, { t: 's1', pts }); }
-    case 'undo': if (r.phase !== 'draw' || r.order[r.turn] !== p.id) return; { const st = r.strokes[r.strokes.length - 1]; if (st && st.turn === r.turn) { r.strokes.pop(); for (const q of r.players) send(q.ws, { t: 'strokes', s: r.strokes }); } } return;
+    case 'undo': if (!drawOK(r, p)) return; { const st = r.strokes[r.strokes.length - 1]; if (st && st.p === p.id) { r.strokes.pop(); for (const q of r.players) send(q.ws, { t: 'strokes', s: r.strokes }); } } return;
     case 'wc': { if (r.phase !== 'wc' || r.wcWords[p.id] !== undefined) return; r.wcWords[p.id] = String(clean(m.text) || '').trim().slice(0, 20); if (live(r).every(x => r.wcWords[x.id] !== undefined)) { clearTimeout(r.timer); scoreWC(r); } else broadcast(r); return; }
-    case 'chat': { const tx = clean(m.text); if (!tx || !tx.trim()) return; if (!['discuss', 'draw', 'vote', 'runoff', 'defense', 'lobby'].includes(r.phase)) return;
+    case 'quiz': { if (r.phase !== 'quiz' || r.qzAns[p.id] !== undefined) return; r.qzAns[p.id] = String(clean(m.text) || '').trim().slice(0, 30); if (live(r).every(x => r.qzAns[x.id] !== undefined)) { clearTimeout(r.timer); showQuiz(r); } else broadcast(r); return; }
+    case 'chat': { const tx = clean(m.text); if (!tx || !tx.trim()) return; if (!['discuss', 'draw', 'vote', 'runoff', 'defense', 'lobby', 'copy'].includes(r.phase)) return;
       for (const q of r.players) send(q.ws, { t: 'chat', from: p.id, text: tx.trim().slice(0, 60), kind: m.kind === 'emoji' ? 'emoji' : 'msg' }); return; }
     case 'accuse': if (r.phase !== 'discuss' || !byId(r, m.target)) return; for (const q of r.players) send(q.ws, { t: 'chat', from: p.id, accuse: m.target }); return;
     case 'ready': if (r.phase !== 'discuss') return; p.ready = true; if (live(r).every(x => x.ready)) startVote(r); else broadcast(r); return;
@@ -222,6 +253,7 @@ function handle(ws, m) {
     case 'leave': ws.ctx = null; p.conn = false; if (r.phase === 'lobby') removePlayer(r, p); else broadcast(r); return;
   }
 }
+const drawOK = (r, p) => (r.phase === 'draw' && r.order[r.turn] === p.id) || (r.phase === 'copy' && r.copyBy === p.id);
 function fan(r, p, o) { for (const q of r.players) if (q !== p) send(q.ws, o); }
 setInterval(() => { wss.clients.forEach(ws => { if (!ws.alive) return ws.terminate(); ws.alive = false; try { ws.ping(); } catch {} });
   for (const [k, r] of rooms) if (!humans(r).length && r.emptySince && now() - r.emptySince > 120000) { clearTimeout(r.timer); rooms.delete(k); } }, 15000);
@@ -235,7 +267,7 @@ const later = (r, ms, fn) => setTimeout(() => { if (rooms.get(r.code) === r) try
 function lobbyCheck(r) {
   if (!r.isPublic || r.phase !== 'lobby') return;
   const h = humans(r).length; if (!h) return;
-  if (!r.lobbyEnds) { r.lobbyEnds = now() + 15000; r.lobbyT = setTimeout(() => { if (rooms.get(r) === undefined && !rooms.has(r.code)) return; r.lobbyEnds = 0; if (r.phase !== 'lobby' || !humans(r).length) return; while (r.players.length < 4) addBot(r); startRound(r); }, 15000); broadcast(r); }
+  if (!r.lobbyEnds) { r.lobbyEnds = now() + LOBBY_MS; r.lobbyT = setTimeout(() => { if (rooms.get(r) === undefined && !rooms.has(r.code)) return; r.lobbyEnds = 0; if (r.phase !== 'lobby' || !humans(r).length) return; while (r.players.length < 4) addBot(r); startRound(r); }, LOBBY_MS); broadcast(r); }
 }
 function drawShape(r, p) {
   const type = Math.floor(Math.random() * 4), cx = 250 + Math.random() * 500, cy = 250 + Math.random() * 500, R = 70 + Math.random() * 150, pts = [];
@@ -252,6 +284,8 @@ function botsAct(r) {
   const ph = r.phase, bots = r.players.filter(p => p.bot && p.conn); if (!bots.length && ph !== 'result') return; const stamp = r.round + ph + (r.turn || 0);
   if (ph === 'wc') for (const b of bots) later(r, 2000 + Math.random() * 9000, () => { if (r.phase !== 'wc') return; const l = (BW[r.settings.wcl] || {})[r.wcLetter] || []; r.wcWords[b.id] = l.length && Math.random() < 0.8 ? l[Math.floor(Math.random() * l.length)] : ''; if (live(r).every(x => r.wcWords[x.id] !== undefined)) { clearTimeout(r.timer); scoreWC(r); } else broadcast(r); });
   if (ph === 'draw') { const d = byId(r, r.order[r.turn]); if (d && d.bot) later(r, 2000 + Math.random() * 7000, () => { if (r.phase === 'draw' && r.order[r.turn] === d.id) { drawShape(r, d); if (Math.random() < 0.5) later(r, 800, () => { if (r.phase === 'draw' && r.order[r.turn] === d.id) drawShape(r, d); }); } }); }
+  if (ph === 'quiz') for (const b of bots) later(r, 2000 + Math.random() * 9000, () => { if (r.phase !== 'quiz') return; const pool = r.settings.wcl === 'ar' ? r.qzQ.ar : r.qzQ.en; r.qzAns[b.id] = Math.random() < 0.9 ? pool[Math.floor(Math.random() * pool.length)] : ''; if (live(r).every(x => r.qzAns[x.id] !== undefined)) { clearTimeout(r.timer); showQuiz(r); } else broadcast(r); });
+  if (ph === 'copy') { const d = byId(r, r.copyBy); if (d && d.bot) later(r, 2500 + Math.random() * 5000, () => { if (r.phase === 'copy' && r.copyBy === d.id) { drawShape(r, d); later(r, 900, () => { if (r.phase === 'copy' && r.copyBy === d.id) drawShape(r, d); }); } }); }
   if (ph === 'discuss') { for (const b of bots) { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) later(r, 5000 + Math.random() * 60000, () => { if (r.phase === 'discuss') { const l = BOT_SAY[Math.floor(Math.random() * BOT_SAY.length)]; for (const q of r.players) send(q.ws, { t: 'chat', from: b.id, text: l[Math.random() < 0.5 ? 0 : 1], kind: 'msg' }); } });
       later(r, 20000 + Math.random() * 40000, () => { if (r.phase === 'discuss') { b.ready = true; if (live(r).every(x => x.ready)) startVote(r); else broadcast(r); } }); } }
   if (ph === 'vote' || ph === 'runoff') for (const b of bots) later(r, 2000 + Math.random() * 7000, () => { if (r.phase !== ph) return; const c = (ph === 'runoff' ? r.tied.map(id => byId(r, id)) : live(r)).filter(x => x && x.id !== b.id); if (!c.length) return; r.votes[b.id] = c[Math.floor(Math.random() * c.length)].id; if (live(r).every(x => r.votes[x.id] !== undefined)) tally(r, ph === 'runoff'); else broadcast(r); });

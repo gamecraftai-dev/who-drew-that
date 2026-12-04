@@ -52,7 +52,7 @@ const COLORS=['#222222','#e63946','#f4a261','#ffd23f','#2a9d8f','#3a86ff','#b44c
 const AVC=['#b44cff','#ff3b5c','#ffd23f','#2ec4b6','#3a86ff','#ff8c42','#7dff9b','#ff6bd6','#9b5de5','#00bbf9','#f15bb5','#fee440'];
 const FRAMES=[{id:0,n:{en:'None',ar:'بدون'},c:'transparent'},{id:1,n:{en:'Gold',ar:'ذهبي'},c:'#ffd23f'},{id:2,n:{en:'Neon',ar:'نيون'},c:'#00ffd0'},{id:3,n:{en:'Blood',ar:'دم'},c:'#ff1744'},{id:4,n:{en:'Ghost',ar:'شبح'},c:'#e0e0ff'},{id:5,n:{en:'Purple',ar:'بنفسجي'},c:'#d500f9'}];
 const BRUSH=[{id:0,n:{en:'Plain',ar:'عادي'}},{id:1,n:{en:'Neon glow',ar:'توهج'}}];
-const L=JSON.parse(localStorage.wdt||'{}');const S=Object.assign({lang:(navigator.language||'en').startsWith('ar')?'ar':'en',name:'',av:0,frame:0,brush:0,sfx:70,music:40,vib:true,notif:true,gfx:'med',wi:0,wn:0,games:0,ach:{},muted:[],dayWin:'',dayKey:''},L);
+const L=JSON.parse(localStorage.wdt||'{}');const S=Object.assign({lang:(navigator.language||'en').startsWith('ar')?'ar':'en',name:'',av:0,frame:0,brush:0,sfx:70,music:40,vib:true,notif:true,gfx:'med',wi:0,wn:0,games:0,ach:{},muted:[],dayWin:'',dayKey:'',admOff:false},L);
 const save=()=>localStorage.wdt=JSON.stringify(S);
 const t=k=>T[S.lang][k]??T.en[k];const tl=o=>o?(o[S.lang]??o.en):'';
 const DEV_CH='https://www.instagram.com/game_craft_ai/',DEV_SITE='https://gamecraftai.neocities.org/';
@@ -68,7 +68,7 @@ function vib(n){if(S.vib&&navigator.vibrate)navigator.vibrate(n)}
 let ac;function beep(f,d,v,type){if(!S.sfx)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.value=(v||.2)*S.sfx/100;o.connect(g);g.connect(ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}}
 const stinger=k=>{if(k==='win'||k==='lose'||k==='reveal')return sfx(k);if(k==='win'){[523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,.3,.25),i*120))}else if(k==='lose'){[392,330,262].forEach((f,i)=>setTimeout(()=>beep(f,.35,.25,'sawtooth'),i*150))}else if(k==='reveal'){beep(120,.5,.3,'triangle');setTimeout(()=>beep(90,.6,.3,'triangle'),200)}else if(k==='tick')beep(900,.05,.1,'square')};
 let mA=null,mKey='';const MK=['menu','lobby','reveal','wc','wcr','draw','discuss','vote','runoff','defense','guess','result'];
-function musicFor(k){if(!MK.includes(k))k=(typeof st!=='undefined'&&st)?'lobby':'menu';if(!S.music){if(mA)mA.pause();return}if(!mA){mA=new Audio();mA.loop=true;mA.preload='auto'}mA.volume=Math.min(1,S.music/100*.6);if(k===mKey&&!mA.paused)return;if(k!==mKey){mKey=k;mA.src='/assets/music/'+k+'.ogg'}mA.play().catch(()=>{})}
+function musicFor(k){k={quiz:'wc',quizr:'wcr',copy:'draw'}[k]||k;if(!MK.includes(k))k=(typeof st!=='undefined'&&st)?'lobby':'menu';if(!S.music){if(mA)mA.pause();return}if(!mA){mA=new Audio();mA.loop=true;mA.preload='auto'}mA.volume=Math.min(1,S.music/100*.6);if(k===mKey&&!mA.paused)return;if(k!==mKey){mKey=k;mA.src='/assets/music/'+k+'.ogg'}mA.play().catch(()=>{})}
 function music(){musicFor(mKey||'menu')}
 const SFXV={click:'click_001',back:'back_001',win:'confirmation_002',lose:'error_003',reveal:'open_001',vote:'pluck_001',ask:'question_001'};
 function sfx(n){if(!S.sfx||!SFXV[n])return;try{const a=new Audio('/assets/sfx/'+SFXV[n]+'.ogg');a.volume=Math.min(1,S.sfx/100);a.play().catch(()=>{})}catch(e){}}
@@ -78,7 +78,7 @@ function connect(){const p=location.protocol==='https:'?'wss':'ws';ws=new WebSoc
 ws.onopen=()=>{connTries=0;if(localStorage.wdtAT&&localStorage.wdtUser)send({t:'resume',user:localStorage.wdtUser,tok:localStorage.wdtAT});const tk=sessionStorage.wdtTok||localStorage.wdtTok;if(tk&&(st||wantRejoin))send({t:'rejoin',token:tk});if(pendingMsg){send(pendingMsg);pendingMsg=null}render()};
 ws.onmessage=e=>onMsg(JSON.parse(e.data));
 ws.onclose=()=>{setTimeout(connect,Math.min(4000,500*++connTries));render()}}
-function send(o){if(o&&['create','quick','join'].includes(o.t))o.sk=S.skin|0;if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));else{pendingMsg=o;}}
+function send(o){if(o&&['create','quick','join'].includes(o.t)){o.sk=S.skin|0;if(S.admOff)o.admOff=1}if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));else{pendingMsg=o;}}
 setInterval(()=>{if(ws&&ws.readyState===1)send({t:'ping'})},20000);
 let GEO=[],AF={};fetch('/geo/index.json').then(r=>r.json()).then(j=>{GEO=j;if(!AUTH&&authMode==='signup')renderAuth()}).catch(()=>{});
 let dn;const cname=g=>{try{dn=dn||new Intl.DisplayNames([S.lang],{type:'region'});return dn.of(g[0])||g[1]}catch(e){return g[1]}};
@@ -111,13 +111,15 @@ function onMsg(m){
   if(m.phase==='draw'&&prev&&prev.turn&&prev.turn.i!==m.turn.i){strokes=strokes.filter(s=>s.keep);}
   if(m.phase==='lobby'&&prev&&prev.phase!=='lobby'){chatLog=[]}
   render()}
- else if(m.t==='clear'){strokes=[];chatLog=[]}
+ else if(m.t==='clear'){strokes=[];chatLog=[];window.qzDraft='';window.wcDraft='';window.GHOST=null}
  else if(m.t==='strokes'){strokes=m.s.map(s=>({c:s.c,s:s.s,pts:s.pts}));redraw()}
  else if(m.t==='s0'){strokes.push({c:m.c,s:m.s,pts:[[m.x,m.y]]});redraw()}
  else if(m.t==='s1'){const s=strokes[strokes.length-1];if(s){s.pts.push(...m.pts);redraw()}}
  else if(m.t==='chat'){if(S.muted.includes(m.from))return;chatLog.push(m);if(chatLog.length>60)chatLog.shift();const c=document.getElementById('chat');if(c){c.innerHTML=chatHTML();c.scrollTop=1e9}}}
 function phaseEnter(prev,m){
  if(m.phase==='reveal'){stinger('reveal');vib(200);chatLog=[]}
+ if(m.phase==='quiz'){sfx('ask');vib(80)}
+ if(m.phase==='copy'&&m.copy&&m.copy.by===me)vib([100,60,100]);
  if(m.phase==='draw'&&m.turn.drawer===me)vib([100,60,100]);
  if(m.phase==='result'){const imp=m.result.imposter===me,win=imp?m.result.impWin:!m.result.impWin;stinger(win?'win':'lose');vib(win?[80,40,80]:300);S.games++;if(imp&&m.result.impWin){S.wi++;S.dayWin=S.dayKey}if(!imp&&!m.result.impWin)S.wn++;if(win)unlock(imp?'bluff':'detective');if(S.games>=1)unlock('first');save()}}
 function unlock(k){if(!S.ach[k]){S.ach[k]=1;save()}}
@@ -133,6 +135,7 @@ function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  <div id="rl">${roomsHtml()}</div>
  <button id="vip" style="background:linear-gradient(135deg,#3a2f12,#1b1608);color:#ffd45a;box-shadow:0 5px 0 #0007,inset 0 1px 0 #ffd45a55"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="1.15em" height="1.15em" style="vertical-align:-.2em"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg> VIP · ${at2('soon')}</button>
  <div class="row"><button id="bs">🎨 ${t('shop')}</button><button id="bt">📊 ${t('stats')}</button><button id="bg">⚙ ${t('settings')}</button></div>
+ ${AUTH&&AUTH.admin?`<button id="adm" style="background:${S.admOff?'var(--card2)':'linear-gradient(135deg,#3a2f12,#1b1608)'};color:#ffd45a">${svgIcon('crown')} Admin mode: ${S.admOff?'OFF':'ON'}</button>`:''}
  <div class="dim c">${t('daily')}: ${t('dailyt')} ${S.dayWin===dk?'✅':''}</div>`;
  const nm=()=>{S.name=document.getElementById('nm').value.trim();save();return S.name};
  document.getElementById('pic').onclick=()=>document.getElementById('pf').click();
@@ -144,8 +147,9 @@ function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  document.getElementById('pub').onclick=()=>{screen='pubset';render()};
  document.querySelectorAll('[data-jc]').forEach(b=>b.onclick=()=>{if(need())send({t:'join',code:b.dataset.jc,name:S.name,av:S.av})});
  document.getElementById('join').onclick=()=>{const n=need();if(n)send({t:'join',code:document.getElementById('cd').value.trim(),name:n,av:S.av})};
- document.getElementById('vip').onclick=()=>{screen='vip';render()};document.getElementById('bg').onclick=()=>{nm();screen='settings';render()};document.getElementById('bs').onclick=()=>{nm();screen='shop';render()};document.getElementById('bt').onclick=()=>{nm();screen='stats';render()}}
-const AT2={en:{pubc:'Create public room',pubt:'Public room settings',players:'Max players',openr:'Open public rooms',none:'No open rooms right now',joinb:'Join',skins:'Skins',wc:'Word challenge round',wcw:'Type a word starting with',sent:'Sent',wcp:'Your word',wcn:'Unique word +3, same word as someone else +1',soon:'Coming soon',soon2:'Coming in the next update',vipn:'Locked. Nothing can be bought yet.',photo:'Profile photo',newroom:'Public room open! Code',mk:'Create & announce'},ar:{pubc:'إنشاء غرفة عامة',pubt:'إعدادات الغرفة العامة',players:'أقصى عدد لاعبين',openr:'الغرف العامة المفتوحة',none:'لا توجد غرف مفتوحة الآن',joinb:'انضم',skins:'الشخصيات',wc:'جولة تحدي الكلمات',wcw:'اكتب كلمة تبدأ بحرف',sent:'تم الإرسال',wcp:'كلمتك',wcn:'كلمة فريدة +3، نفس كلمة لاعب آخر +1',soon:'قريبا',soon2:'قريبا في التحديث القادم',vipn:'مقفل. لا يمكن شراء أي شيء حاليا.',photo:'صورة الملف',newroom:'غرفة عامة مفتوحة! الرمز',mk:'إنشاء وإعلان'}};
+ document.getElementById('vip').onclick=()=>{screen='vip';render()};document.getElementById('bg').onclick=()=>{nm();screen='settings';render()};document.getElementById('bs').onclick=()=>{nm();screen='shop';render()};document.getElementById('bt').onclick=()=>{nm();screen='stats';render()};
+ const admb=document.getElementById('adm');if(admb)admb.onclick=()=>{S.admOff=!S.admOff;save();toast('Admin mode '+(S.admOff?'OFF':'ON'));renderHome()}}
+const AT2={en:{pubc:'Create public room',pubt:'Public room settings',players:'Max players',openr:'Open public rooms',none:'No open rooms right now',joinb:'Join',skins:'Skins',wc:'Word challenge round',wcw:'Type a word starting with',sent:'Sent',wcp:'Your word',wcn:'Unique word +3, same word as someone else +1',soon:'Coming soon',soon2:'Coming in the next update',vipn:'Locked. Nothing can be bought yet.',photo:'Profile photo',newroom:'Public room open! Code',mk:'Create & announce',qz:'Question round',qzw:'Answer about the subject. The Imposter must bluff!',qzp:'Your answer',qzs:'Answers',cp:'Copy round',cpw:'Copy the drawing as best you can!',cping:'is copying the drawing',custom:'Custom words (comma separated, min 3)',customn:'Custom words'},ar:{pubc:'إنشاء غرفة عامة',pubt:'إعدادات الغرفة العامة',players:'أقصى عدد لاعبين',openr:'الغرف العامة المفتوحة',none:'لا توجد غرف مفتوحة الآن',joinb:'انضم',skins:'الشخصيات',wc:'جولة تحدي الكلمات',wcw:'اكتب كلمة تبدأ بحرف',sent:'تم الإرسال',wcp:'كلمتك',wcn:'كلمة فريدة +3، نفس كلمة لاعب آخر +1',soon:'قريبا',soon2:'قريبا في التحديث القادم',vipn:'مقفل. لا يمكن شراء أي شيء حاليا.',photo:'صورة الملف',newroom:'غرفة عامة مفتوحة! الرمز',mk:'إنشاء وإعلان',qz:'جولة الأسئلة',qzw:'جاوب عن الموضوع. المحتال يجب أن يمثل!',qzp:'جوابك',qzs:'الأجوبة',cp:'جولة التقليد',cpw:'قلّد الرسمة بأفضل ما يمكنك!',cping:'يقلّد الرسمة',custom:'كلمات مخصصة (افصل بفاصلة، 3 على الأقل)',customn:'كلمات مخصصة'}};
 const at2=k=>(AT2[S.lang]||AT2.en)[k]||AT2.en[k];
 let MYPIC='';
 let ROOMS=[],seenRooms=new Set(),firstPoll=true;
@@ -160,7 +164,7 @@ function renderPubSet(){app.innerHTML=`<h2>🌐 ${at2('pubt')}</h2><div class="c
  document.getElementById('bk').onclick=()=>{screen='home';render()};document.getElementById('pmk').onclick=()=>send({t:'create',name:S.name,av:S.av,listed:1,...PS})}
 const ADM=`<span style="color:#ffd45a;font-size:11px;font-weight:800;margin-left:4px"><svg viewBox="0 0 24 24" width="1.1em" height="1.1em" style="vertical-align:-.2em"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z" fill="#ffd45a" stroke="#a77b00"/><path d="M12 10l2 2-2 3-2-3z" fill="#8be9ff"/><circle cx="7" cy="14" r="1" fill="#8be9ff"/><circle cx="17" cy="14" r="1" fill="#8be9ff"/></svg>Admin</span>`;
 let admMsg='';
-function adminPanel(){if(!(AUTH&&AUTH.admin))return'';return `<div class="card col" style="border:1px solid #ffd45a66"><b>${ADM} panel</b><input id="adu" placeholder="${at('user')}" autocapitalize="off"><label><input type="checkbox" id="adv" style="width:auto"> VIP</label><div class="row"><input id="adc" type="number" placeholder="Coins (+/-)"><input id="adk" type="number" placeholder="Cards (+/-)"></div><input id="adp" type="password" placeholder="Admin passcode" autocomplete="off"><button class="p" id="adg">Apply</button><div class="c dim">${esc(admMsg)}</div></div>`}
+function adminPanel(){if(!(AUTH&&AUTH.admin)||S.admOff)return'';return `<div class="card col" style="border:1px solid #ffd45a66"><b>${ADM} panel</b><input id="adu" placeholder="${at('user')}" autocapitalize="off"><label><input type="checkbox" id="adv" style="width:auto"> VIP</label><div class="row"><input id="adc" type="number" placeholder="Coins (+/-)"><input id="adk" type="number" placeholder="Cards (+/-)"></div><input id="adp" type="password" placeholder="Admin passcode" autocomplete="off"><button class="p" id="adg">Apply</button><div class="c dim">${esc(admMsg)}</div></div>`}
 function adminBind(){const g=document.getElementById('adg');if(!g)return;g.onclick=()=>{const u=document.getElementById('adu').value.trim();if(!u)return;admMsg='...';send({t:'admin',user:u,vip:document.getElementById('adv').checked||undefined,coins:+document.getElementById('adc').value||0,cards:+document.getElementById('adk').value||0,code:document.getElementById('adp').value});document.getElementById('adp').value=''}}
 function renderVip(){const P=S.lang==='ar'?['بطاقة الهروب: حوّل الشك إلى لاعب آخر (للمنتحل)','تخطي دورك','منع لاعب من الرسم']:['Escape card: shift suspicion onto another player (Imposter)','Skip your turn','Stop a player from drawing'];
  app.innerHTML=`<h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="1.15em" height="1.15em" style="vertical-align:-.2em"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg> VIP</h2><div class="card col grow" style="border:1px solid #ffd45a66"><div class="c" style="color:#ffd45a;font-size:20px;font-weight:800">${at2('soon2')}</div>${P.map(x=>`<div class="card" style="opacity:.75;display:flex;gap:10px;align-items:center"><span style="color:#ffd45a">🔒</span><span>${x}</span></div>`).join('')}<div class="dim c">${AUTH&&AUTH.vip?'VIP granted. Perks arrive in the next update.':at2('vipn')}</div></div><button id="bk" class="p">${t('back')}</button>`;document.getElementById('bk').onclick=()=>{screen='home';render()}}
@@ -199,11 +203,19 @@ function renderGame(){const ph=st.phase;let h='';
   <div class="card col grow" style="overflow:auto">${isH?`<label>${t('drawT')}: <b id="v1">${s.drawSecs}</b>s<input type="range" id="s1" min="10" max="40" step="5" value="${s.drawSecs}"></label><label>${t('discT')}: <b id="v2">${s.discSecs}</b>s<input type="range" id="s2" min="30" max="300" step="30" value="${s.discSecs}"></label>
   <label>${t('rounds')}<select id="s3">${[1,2,3].map(n=>`<option ${n===s.rounds?'selected':''}>${n}</option>`).join('')}</select></label><label>${t('category')}<select id="s5"><option value="all">${t('all')}</option>${['Animal','Object','Food','Place','Job','Nature'].map(c=>`<option ${c===s.cat?'selected':''}>${c}</option>`).join('')}</select></label>
   <label><input type="checkbox" id="s6" style="width:auto" ${s.wc?'checked':''}> ${at2('wc')}</label>
-  <label><input type="checkbox" id="s4" style="width:auto" ${s.hint?'checked':''}> ${t('hint')}</label>`:`<div class="dim c">${t('drawT')}: ${s.drawSecs}s · ${t('discT')}: ${s.discSecs}s · ${t('rounds')}: ${s.rounds}</div>`}</div>
+  <label><input type="checkbox" id="s7" style="width:auto" ${s.qz?'checked':''}> ${at2('qz')}</label>
+  <label><input type="checkbox" id="s8" style="width:auto" ${s.cp?'checked':''}> ${at2('cp')}</label>
+  <label class="dim">${at2('custom')}<textarea id="s9" rows="2" style="font:inherit;color:var(--txt);background:#120b24;border:1px solid #3d2e66;border-radius:12px;padding:10px;width:100%;user-select:text;resize:vertical" placeholder="apple, bridge, guitar">${esc(window.cwDraft||'')}</textarea></label>
+  <label><input type="checkbox" id="s4" style="width:auto" ${s.hint?'checked':''}> ${t('hint')}</label>`:`<div class="dim c">${t('drawT')}: ${s.drawSecs}s · ${t('discT')}: ${s.discSecs}s · ${t('rounds')}: ${s.rounds}${s.wc?' · '+at2('wc'):''}${s.qz?' · '+at2('qz'):''}${s.cp?' · '+at2('cp'):''}${st.custom?' · '+at2('customn')+': '+st.custom:''}</div>`}</div>
   <div class="dim c">${st.players.length<4?t('need'):''}</div>${isH?`<button class="p" id="go" ${st.players.length<4?'disabled':''}>${t('start')}</button>`:`<div class="c dim pulse">${t('waiting')}</div>`}<button id="lv">${t('leave')}</button>`}
  else if(ph==='reveal'){h=topbar(t('reveal'))+hostLine()+`<div class="mask grow col" style="overflow:auto">${roleCard()}</div>`}
  else if(ph==='wc'){h=topbar(at2('wc'))+`<div class="card col c grow"><div class="dim">${at2('wcw')}</div><div style="font-size:96px;font-weight:900;color:#ffd45a">${esc(st.wc.letter.toUpperCase())}</div>${st.wc.sent?`<div>✔ ${at2('sent')}</div>`:`<input id="wcin" maxlength="20" autocomplete="off" placeholder="${at2('wcp')}"><button class="p" id="wcgo">${t('send')}</button>`}</div>`}
  else if(ph==='wcr'){h=topbar(at2('wc'))+`<div class="card col grow"><div class="c" style="font-size:40px;font-weight:900;color:#ffd45a">${esc(st.wc.letter.toUpperCase())}</div>${st.wcRes.map(x=>`<div class="row" style="align-items:center">${avatar(P(x.id).av,0,28,P(x.id).pic)}<span class="grow">${esc(P(x.id).name)}: <b>${esc(x.word)||'—'}</b></span><b style="color:${x.pts?'#5ee08a':'#ff6b81'}">+${x.pts}</b></div>`).join('')}<div class="dim c">${at2('wcn')}</div></div>`}
+ else if(ph==='quiz'){h=topbar(at2('qz'))+hostLine()+`<div class="card col c grow"><div style="font-size:22px;font-weight:800">${esc(tl(st.quiz.q))}</div><div class="dim">${at2('qzw')}</div>${st.quiz.sent?`<div>✔ ${at2('sent')}</div>`:`<input id="qzin" maxlength="30" autocomplete="off" placeholder="${at2('qzp')}"><button class="p" id="qzgo">${t('send')}</button>`}</div>`}
+ else if(ph==='quizr'){h=topbar(at2('qzs'))+`<div class="card col grow" style="overflow:auto">${st.quizRes.map(x=>`<div class="row" style="align-items:center">${avatar(P(x.id).av,0,28,P(x.id).pic)}<span class="grow">${esc(P(x.id).name)}</span><b>${esc(x.ans)||'—'}</b></div>`).join('')}</div>`}
+ else if(ph==='copy'){const mine=st.copy.by===me;window.GHOST=st.copy.ghost||[];
+  h=topbar(at2('cp'))+hostLine()+`<div class="c ${mine?'':'dim'}" style="font-weight:700">${mine?'✏️ '+at2('cpw'):esc(P(st.copy.by).name)+' '+at2('cping')}</div><canvas id="cv" width="600" height="600"></canvas>
+  ${mine?`<div class="tools"><div class="sw" id="sw">${COLORS.map((c,i)=>`<b data-c="${i}" class="${i===curColor?'on':''}" style="background:${c}"></b>`).join('')}</div></div><div class="row"><input type="range" id="sz" min="3" max="20" value="${curSize}" title="${t('size')}"><button id="un" style="flex:none">↩ ${t('undo')}</button></div>`:''}`}
  else if(ph==='draw'){const dr=st.turn.drawer,mine=dr===me;
   h=topbar(`${t('turn')} ${st.turn.i+1}/${st.turn.n}`)+`<div class="row" style="flex:none"><div class="pl">${st.players.map(p=>chip(p,p.id===dr?'on':'')).join('')}</div></div>
   <div class="c ${mine?'':'dim'}" style="font-weight:700">${mine?'✏️ '+t('yourturn'):esc(P(dr).name)+' '+t('drawing')}</div><canvas id="cv" width="600" height="600"></canvas>
@@ -228,9 +240,10 @@ function renderGame(){const ph=st.phase;let h='';
 function phrases(){return `<div class="phr">${t('phr').map((p,i)=>`<button data-ph="${i}">${esc(p)}</button>`).join('')}${['😂','😱','🤔','👀','🔥'].map(e=>`<button data-em="${e}">${e}</button>`).join('')}</div>`}
 function bind(){const $=i=>document.getElementById(i);
  if($('wcin')){$('wcin').value=window.wcDraft||'';$('wcin').oninput=e=>window.wcDraft=e.target.value;$('wcgo').onclick=()=>{const v=$('wcin').value.trim();window.wcDraft='';send({t:'wc',text:v})}}
+ if($('qzin')){$('qzin').value=window.qzDraft||'';$('qzin').oninput=e=>window.qzDraft=e.target.value;$('qzgo').onclick=()=>{const v=$('qzin').value.trim();window.qzDraft='';send({t:'quiz',text:v})}}
  if($('go'))$('go').onclick=()=>send({t:'start'});if($('lv'))$('lv').onclick=()=>{send({t:'leave'});st=null;me=null;wantRejoin=null;localStorage.removeItem('wdtTok');sessionStorage.removeItem('wdtTok');screen='home';render()};
- const sset=()=>send({t:'settings',s:{drawSecs:+$('s1').value,discSecs:+$('s2').value,rounds:+$('s3').value,hint:$('s4').checked,wc:$('s6').checked,wcl:S.lang,cat:$('s5').value}});
- ['s1','s2','s3','s4','s5','s6'].forEach(i=>{if($(i))$(i).onchange=sset});if($('s1'))$('s1').oninput=e=>$('v1').textContent=e.target.value;if($('s2'))$('s2').oninput=e=>$('v2').textContent=e.target.value;
+ const sset=()=>send({t:'settings',s:{drawSecs:+$('s1').value,discSecs:+$('s2').value,rounds:+$('s3').value,hint:$('s4').checked,wc:$('s6').checked,qz:$('s7').checked,cp:$('s8').checked,custom:$('s9').value,wcl:S.lang,cat:$('s5').value}});
+ ['s1','s2','s3','s4','s5','s6','s7','s8'].forEach(i=>{if($(i))$(i).onchange=sset});if($('s9')){$('s9').oninput=e=>{window.cwDraft=e.target.value};$('s9').onchange=sset}if($('s1'))$('s1').oninput=e=>$('v1').textContent=e.target.value;if($('s2'))$('s2').oninput=e=>$('v2').textContent=e.target.value;
  if($('cs')){const f=()=>{const v=$('ci').value.trim();if(v){send({t:'chat',text:v});$('ci').value=''}};$('cs').onclick=f;$('ci').onkeydown=e=>{if(e.key==='Enter')f()}}
  app.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>send({t:'chat',text:t('phr')[+b.dataset.ph]}));app.querySelectorAll('[data-em]').forEach(b=>b.onclick=()=>send({t:'chat',text:b.dataset.em,kind:'emoji'}));
  if($('ac'))$('ac').onchange=e=>{if(e.target.value){send({t:'accuse',target:e.target.value});e.target.value=''}};if($('rv'))$('rv').onclick=()=>send({t:'ready'});
@@ -241,16 +254,18 @@ function bind(){const $=i=>document.getElementById(i);
  if($('sz'))$('sz').oninput=e=>curSize=+e.target.value;if($('un'))$('un').onclick=()=>send({t:'undo'});
  const ch=$('chat');if(ch){ch.scrollTop=1e9;ch.onclick=e=>{const m=e.target.dataset.mute;if(m&&confirm(t('mute')+'?')){S.muted.push(m);save();toast(t('muted'))}}}}
 function setupCanvas(){cv=document.getElementById('cv');cx=cv.getContext('2d');redraw();
- const mine=st.phase==='draw'&&st.turn.drawer===me;if(!mine)return;
+ const mine=(st.phase==='draw'&&st.turn.drawer===me)||(st.phase==='copy'&&st.copy&&st.copy.by===me);if(!mine)return;
  const pos=e=>{const r=cv.getBoundingClientRect();return[Math.round(Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*1000),Math.round(Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))*1000)]};
  let flushT=0;const flush=()=>{if(acc.length){send({t:'s1',pts:acc});acc=[]}};
  cv.onpointerdown=e=>{if(secLeft()<=0)return;cv.setPointerCapture(e.pointerId);drawing=true;const[x,y]=pos(e);strokes.push({c:curColor,s:curSize,pts:[[x,y]],b:S.brush});send({t:'s0',c:curColor,s:curSize,x,y});redraw()};
  cv.onpointermove=e=>{if(!drawing)return;const ev=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const q of ev){const p=pos(q);const s=strokes[strokes.length-1];const l=s.pts[s.pts.length-1];if(Math.abs(p[0]-l[0])+Math.abs(p[1]-l[1])<4)continue;s.pts.push(p);acc.push(p)}if(acc.length>=6)flush();redraw()};
  const up=()=>{if(!drawing)return;drawing=false;flush()};cv.onpointerup=up;cv.onpointercancel=up}
 function redraw(){if(!cv||!cx||!cv.isConnected)return;const W=cv.width;cx.clearRect(0,0,W,W);cx.lineCap='round';cx.lineJoin='round';
- for(const s of strokes){cx.strokeStyle=COLORS[s.c]||'#000';cx.lineWidth=s.s*W/300;if(s.b){cx.shadowColor=COLORS[s.c];cx.shadowBlur=12}else cx.shadowBlur=0;cx.beginPath();const p=s.pts;cx.moveTo(p[0][0]*W/1000,p[0][1]*W/1000);if(p.length===1)cx.lineTo(p[0][0]*W/1000+.1,p[0][1]*W/1000);for(let i=1;i<p.length;i++)cx.lineTo(p[i][0]*W/1000,p[i][1]*W/1000);cx.stroke()}cx.shadowBlur=0}
+ const ds=s=>{cx.strokeStyle=COLORS[s.c]||'#000';cx.lineWidth=s.s*W/300;if(s.b){cx.shadowColor=COLORS[s.c];cx.shadowBlur=12}else cx.shadowBlur=0;cx.beginPath();const p=s.pts;cx.moveTo(p[0][0]*W/1000,p[0][1]*W/1000);if(p.length===1)cx.lineTo(p[0][0]*W/1000+.1,p[0][1]*W/1000);for(let i=1;i<p.length;i++)cx.lineTo(p[i][0]*W/1000,p[i][1]*W/1000);cx.stroke()};
+ if(st&&st.phase==='copy'&&window.GHOST){cx.save();cx.globalAlpha=.2;window.GHOST.forEach(ds);cx.restore()}
+ strokes.forEach(ds);cx.shadowBlur=0}
 setInterval(()=>{if(!st||!st.ends)return;const s=secLeft(),tm=document.getElementById('tm');if(tm){tm.textContent=s;if(s<=5&&s>0)stinger('tick')}
- const tb=document.getElementById('tb');if(tb){const tot=(st.phase==='draw'?st.settings.drawSecs:st.phase==='discuss'?st.settings.discSecs:st.phase==='reveal'?7:st.phase==='vote'?40:st.phase==='runoff'?15:20);tb.style.width=Math.min(100,s/tot*100)+'%'}},500);
+ const tb=document.getElementById('tb');if(tb){const tot=(st.phase==='draw'?st.settings.drawSecs:st.phase==='discuss'?st.settings.discSecs:st.phase==='reveal'?7:st.phase==='vote'?40:st.phase==='runoff'?15:st.phase==='quiz'?25:st.phase==='quizr'?8:st.phase==='copy'?30:20);tb.style.width=Math.min(100,s/tot*100)+'%'}},500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))connect()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 dir();connect();render();
