@@ -1,0 +1,7 @@
+Sound effects from Freesound.org, all licensed CC0 1.0 (public domain dedication, http://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited here anyway.
+fs_pop.ogg    "UI Pop-up Open"        by Qvantor   https://freesound.org/people/Qvantor/sounds/878253/
+fs_win.ogg    "Win Jingle"            by Qvantor   https://freesound.org/people/Qvantor/sounds/878610/
+fs_ding.ogg   "Service Bell Ding"     by Qvantor   https://freesound.org/people/Qvantor/sounds/879808/
+fs_whoosh.ogg "Whoosh Sci-Fi Resonant" by Qvantor  https://freesound.org/people/Qvantor/sounds/877982/
+fs_wrong.ogg  "Wrong Answer Buzzer"   by -Andreas  https://freesound.org/people/-Andreas/sounds/650842/
+Files are the site's public preview versions, re-encoded to small mono OGG.
