@@ -284,7 +284,7 @@ function handle(ws, m) {
     ws.authN = []; ws.acct = o.acct; return H.sendws(ws, { t: 'authok', tok: o.tok, profile: { ...H.pub(o.acct), admin: H.isAdm(o.acct.user), adminpw: H.adminpw() } });
   }
   if (['create', 'quick', 'join'].includes(m.t)) { if (!ws.acct) return H.sendws(ws, { t: 'autherr', m: 'needlogin' }); m.name = ws.acct.user; ws.sk = Math.max(0, Math.min(26, m.sk | 0)); if (ws.sk > 20 && !(ws.acct && (H.vipd(ws.acct) > 0 || (ws.acct.skins || []).includes(ws.sk)))) ws.sk = 0; ws.admOff = !!m.admOff; }
-  if (m.t === 'create') { const r = makeRoom(false); r.isListed = !!m.listed; r.maxP = Math.max(4, Math.min(6, +m.maxP || 6)); if (m.drawSecs) r.settings.drawSecs = Math.max(MIN_DRAW, Math.min(40, +m.drawSecs)); if (m.discSecs) r.settings.discSecs = Math.max(MIN_DISC, Math.min(300, +m.discSecs)); return join(ws, r, m.name, m.av); }
+  if (m.t === 'create') { const r = makeRoom(false); r.isListed = !!m.listed; const minMax = (ws.acct && H.isAdm(ws.acct.user)) ? 2 : 4; r.maxP = Math.max(minMax, Math.min(6, +m.maxP || 6)); if (m.drawSecs) r.settings.drawSecs = Math.max(MIN_DRAW, Math.min(40, +m.drawSecs)); if (m.discSecs) r.settings.discSecs = Math.max(MIN_DISC, Math.min(300, +m.discSecs)); return join(ws, r, m.name, m.av); }
   if (m.t === 'quick') { let r = [...rooms.values()].find(x => x.isPublic && x.phase === 'lobby' && x.players.length < 6) || makeRoom(true); return join(ws, r, m.name, m.av); }
   if (m.t === 'tourn') { const active = tournActiveAt(now()); return H.sendws(ws, { t: 'tournres', active, week: tournWeek(), nextAt: active ? 0 : tournNextStart(), endsAt: active ? Math.ceil(now() / 3600e3) * 3600e3 : 0, board: H.tournBoard(tournWeek()), champ: H.tournChamp() }); }
   if (m.t === 'tournjoin') { if (!tournActiveAt(now())) return H.sendws(ws, { t: 'err', m: 'notactive' }); let r = [...rooms.values()].find(x => x.isTournament && x.phase === 'lobby' && x.players.length < (x.maxP || 6)); if (!r) { r = makeRoom(true); r.isTournament = true; } return join(ws, r, m.name, m.av); }
@@ -355,9 +355,9 @@ function addBot(r) { const used = new Set(r.players.map(p => p.name)); const nm 
   const b = { id: rid(), token: rid(), name: used.has(name) ? name + Math.floor(Math.random() * 9) : name, av: Math.floor(Math.random() * 12), ws: null, conn: true, score: 0, bot: true }; r.players.push(b); return b; }
 const later = (r, ms, fn) => setTimeout(() => { if (rooms.get(r.code) === r) try { fn(); } catch (e) { console.error(e); } }, ms);
 function lobbyCheck(r) {
-  if (!r.isPublic || r.phase !== 'lobby') return;
+  if ((!r.isPublic && !r.isListed) || r.phase !== 'lobby') return;
   const h = humans(r).length; if (!h) return;
-  if (!r.lobbyEnds) { r.lobbyEnds = now() + LOBBY_MS; r.lobbyT = setTimeout(() => { if (rooms.get(r) === undefined && !rooms.has(r.code)) return; r.lobbyEnds = 0; if (r.phase !== 'lobby' || !humans(r).length) return; while (r.players.length < 4) addBot(r); startRound(r); }, LOBBY_MS); broadcast(r); }
+  if (!r.lobbyEnds) { r.lobbyEnds = now() + LOBBY_MS; r.lobbyT = setTimeout(() => { if (rooms.get(r) === undefined && !rooms.has(r.code)) return; r.lobbyEnds = 0; if (r.phase !== 'lobby' || !humans(r).length) return; while (r.players.length < Math.min(4, r.maxP || 6)) addBot(r); startRound(r); }, LOBBY_MS); broadcast(r); }
 }
 // ---- Smart bot part drawing: bots draw one subject-relevant PART per turn (collaborative picture) ----
 function _el(cx,cy,rx,ry){const q=[];for(let a=0;a<=6.4;a+=0.25)q.push([cx+rx*Math.cos(a),cy+ry*Math.sin(a)]);return q}
