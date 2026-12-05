@@ -180,6 +180,8 @@ function finish(r, why, guess) {
     if (r.isTournament && tournActiveAt(now())) H.tournAdd(p.ak, Math.max(0, p.score - (p.s0 || 0)) + (won ? 2 : 0), tournWeek());
     if (ms) { for (const q of r.players) H.send(q, { t: 'chat', from: p.id, text: '🎁 ' + p.name + ' is the FIRST to collect 10,000 coins and wins the developer gift!', kind: 'msg' }); H.send(p, { t: 'giftcode', code: ms }); }
     H.send(p, { t: 'profile', profile: { ...H.pub(acct), admin: H.isAdm(p.ak), adminpw: H.adminpw() } }); }
+  // Eliminated (voted-out) but still-connected players also earn tournament points for what they scored, without the survival bonus.
+  if (r.isTournament && tournActiveAt(now())) for (const p of r.players) { if (p.bot || !p.ak || !p.conn || !p.out) continue; H.tournAdd(p.ak, Math.max(0, p.score - (p.s0 || 0)), tournWeek()); }
   r.host = host(impWin ? 'fooled' : 'caught');
   r.result = { caught, impWin, stolen, why: why || null, guess: guess || null };
   setPhase(r, 'result', 0);
