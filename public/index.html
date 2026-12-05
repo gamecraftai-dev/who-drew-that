@@ -119,10 +119,11 @@ document.addEventListener('click',e=>{if(e.target.closest('button'))sfx(e.target
 // net
 function connect(){const p=location.protocol==='https:'?'wss':'ws';ws=(OFFLINE&&window.OfflineWS)?new OfflineWS():new WebSocket(p+'://'+location.host);
 ws.onopen=()=>{connTries=0;if(localStorage.wdtAT&&localStorage.wdtUser)send({t:'resume',user:localStorage.wdtUser,tok:localStorage.wdtAT});const tk=sessionStorage.wdtTok||localStorage.wdtTok;if(tk&&(st||wantRejoin))send({t:'rejoin',token:tk});if(pendingMsg){send(pendingMsg);pendingMsg=null}render()};
-ws.onmessage=e=>onMsg(JSON.parse(e.data));
+ws.onmessage=e=>{lastRx=Date.now();onMsg(JSON.parse(e.data))};
 ws.onclose=()=>{setTimeout(connect,Math.min(4000,500*++connTries));render()}}
 function send(o){if(o&&['create','quick','join'].includes(o.t)){o.sk=S.skin|0;if(S.admOff)o.admOff=1}if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));else{pendingMsg=o;}}
-setInterval(()=>{if(ws&&ws.readyState===1)send({t:'ping'})},20000);
+let lastRx=Date.now();
+setInterval(()=>{if(ws&&ws.readyState===1){if(Date.now()-lastRx>45000){try{ws.close()}catch(e){}}else send({t:'ping'})}},20000);
 let GEO=[],AF={};fetch('/geo/index.json').then(r=>r.json()).then(j=>{GEO=j;if(!AUTH&&authMode==='signup')renderAuth()}).catch(()=>{});
 let dn;const cname=g=>{try{dn=dn||new Intl.DisplayNames([S.lang],{type:'region'});return dn.of(g[0])||g[1]}catch(e){return g[1]}};
 const cflag=cc=>{try{return cc?String.fromCodePoint(...cc.toUpperCase().split('').map(c=>127397+c.charCodeAt(0))):''}catch(e){return''}};
@@ -139,12 +140,12 @@ function renderAuth(){const su=authMode==='signup';
   <input id="ap" type="password" autocomplete="new-password" placeholder="${rs?at('newpass'):at('pass')}"><input id="ap2" type="password" autocomplete="new-password" placeholder="${at('pass2')}">
   <div class="c" id="aerr" style="color:#ff6b81">${authErr}</div><button class="p" id="ago">${rs?at('reset'):at('go')}</button><button id="abk2">${t('back')}</button></div>`;
   document.getElementById('abk2').onclick=()=>{authMode='login';authErr='';renderAuth()};
-  document.getElementById('ago').onclick=()=>{const g=i=>document.getElementById(i).value;const code=g('ac6').trim(),pass=g('ap');const ee=document.getElementById('aerr');if(pass!==g('ap2')){ee.textContent=at('mismatch');return}authErr='';send(rs?{t:'reset2',email:pendEmail,code,pass}:{t:'signup2v',email:pendEmail,code,pass})};
+  document.getElementById('ago').onclick=()=>{const g=i=>document.getElementById(i).value;const code=g('ac6').trim(),pass=g('ap');const ee=document.getElementById('aerr');if(pass!==g('ap2')){ee.textContent=at('mismatch');return}if(!ws||ws.readyState!==1)ee.textContent='⏳ '+t('conn');authErr='';send(rs?{t:'reset2',email:pendEmail,code,pass}:{t:'signup2v',email:pendEmail,code,pass})};
   return}
  if(authMode==='forgot'){
-  app.innerHTML=`${head()}<div class="card col grow"><h2>${at('forgot')}</h2><div class="dim">${at('noemail')==='No account with that email'?'':''}</div><input id="ae" type="email" autocomplete="email" placeholder="${at('email')}"><div class="c" id="aerr" style="color:#ff6b81">${authErr}</div><button class="p" id="ago">${at('sendcode')}</button><button id="abk2">${t('back')}</button></div>`;
+  app.innerHTML=`${head()}<div class="card col grow"><h2>${at('forgot')}</h2><div class="c dim">${ws&&ws.readyState===1?'':'⏳ '+t('conn')}</div><div class="dim">${at('noemail')==='No account with that email'?'':''}</div><input id="ae" type="email" autocomplete="email" placeholder="${at('email')}"><div class="c" id="aerr" style="color:#ff6b81">${authErr}</div><button class="p" id="ago">${at('sendcode')}</button><button id="abk2">${t('back')}</button></div>`;
   document.getElementById('abk2').onclick=()=>{authMode='login';authErr='';renderAuth()};
-  document.getElementById('ago').onclick=()=>{authErr='';send({t:'forgot',email:document.getElementById('ae').value.trim()})};
+  document.getElementById('ago').onclick=()=>{authErr='';const ee=document.getElementById('aerr');if(!ws||ws.readyState!==1)ee.textContent='⏳ '+t('conn');else ee.textContent='';send({t:'forgot',email:document.getElementById('ae').value.trim()})};
   return}
  app.innerHTML=`${head()}<div class="card col grow" style="overflow:auto;-webkit-overflow-scrolling:touch"><h2>${su?at('profile'):at('login')}</h2><input id="au" maxlength="16" autocomplete="username" placeholder="${su?at('user'):at('user')+' / '+at('email')}" value="${esc(localStorage.wdtUser||'')}">
  <div id="aum" class="dim" style="min-height:18px"></div>${su?`<input id="ae" type="email" autocomplete="email" placeholder="${at('email')}"><div class="row" style="align-items:center"><input id="aoq" autocomplete="off" placeholder="${at('country')}" style="flex:1"><span id="aof" style="font-size:22px"></span></div><div id="aol" style="max-height:180px;overflow:auto"></div><select id="ac" disabled style="opacity:.6"><option value="">${at('city')}</option></select><input id="aa" type="number" inputmode="numeric" min="5" max="99" placeholder="${at('age')}">`:''}

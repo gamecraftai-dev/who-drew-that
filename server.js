@@ -8,6 +8,7 @@ const pending = new Map();
 const normEmail = e => String(e || '').trim().toLowerCase().slice(0, 60);
 const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 function issueCode(email, kind, data) {
+  for (const [k, v] of pending) if (now() > v.exp) pending.delete(k);
   const code = String(crypto.randomInt(100000, 1000000));
   pending.set(email, { code, kind, data, exp: now() + 600000, tries: 0, last: now() });
   return code;
@@ -121,7 +122,7 @@ wss.on('connection', (ws, req) => {
     const t0 = now(); if (t0 - ws.rate.t > 1000) ws.rate = { n: 0, t: t0 }; if (++ws.rate.n > 60) return;
     let m; try { m = JSON.parse(buf); } catch { return; } if (!m || typeof m.t !== 'string') return;
     if ((m.t === 'login' || m.t === 'signup') && (!rl('l' + ws.ip, 20, 60000) || !rl('a' + String(m.user || '').toLowerCase().slice(0, 40), 10, 600000))) return send(ws, { t: 'autherr', m: 'slow' });
-    if ((m.t === 'signup2' || m.t === 'forgot') && (!rl('m' + ws.ip, 6, 3600000) || !rl('mg', 250, 86400000))) return send(ws, { t: 'autherr', m: 'slow' });
+    if ((m.t === 'signup2' || m.t === 'forgot') && (!rl('m' + ws.ip, 12, 3600000) || !rl('mg', 250, 86400000))) return send(ws, { t: 'autherr', m: 'slow' });
     try { if (AUTHMAIL_T.includes(m.t)) authMail(ws, m).catch(e => console.error(e)); else engine.handle(ws, m); } catch (e) { console.error(e); }
   });
   ws.on('close', () => engine.onClose(ws));
