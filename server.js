@@ -16,8 +16,8 @@ const engine = createEngine({
   picv: k => A.picv(k), tierK: k => A.tierK(k), isAdm: k => isAdm(k), acct: k => A.acct(k),
   award: (k, d) => A.award(k, d), pub: a => A.pub(a), mult: a => A.mult(a),
   key: u => A.key(u), exists: u => A.exists(u), reservedName: u => A.reservedName(u),
-  setPic: (u, d) => A.setPic(u, d), grant: (u, o) => A.grant(u, o), buy: (u, i) => A.buy(u, i),
-  setLoc: (u, c, ci) => A.setLoc(u, c, ci),
+  setPic: (u, d, free) => A.setPic(u, d, free), grant: (u, o) => A.grant(u, o), buy: (u, i, free) => A.buy(u, i, free),
+  setLoc: (u, c, ci) => A.setLoc(u, c, ci), setAdmOff: (u, off) => A.setAdmOff(u, off),
   signup: o => A.signup(o), login: o => A.login(o), byToken: (u, t) => A.byToken(u, t), vipd: a => A.vipd(a),
   sha256: s => crypto.createHash('sha256').update(s).digest(),
   safeEq: (a, b) => { try { return crypto.timingSafeEqual(a, b); } catch { return false; } },
@@ -32,7 +32,7 @@ const server = http.createServer((req, res) => {
   if (u.startsWith('/u/')) { const ip = req.socket.remoteAddress; const k = 'u' + ip; uck[k] = (uck[k] || []).filter(x => now() - x < 10000); if (uck[k].length > 20) { res.writeHead(429); return res.end('{}'); } uck[k].push(now()); let nm = ''; try { nm = decodeURIComponent(u.slice(3)); } catch {} res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'}); return res.end(JSON.stringify({ free: !A.exists(nm) && !A.reservedName(nm), ok: nm.trim().length >= 3 && !A.reservedName(nm) })); }
   if (u.startsWith('/pic/')) { const b = A.getPic(decodeURIComponent(u.slice(5))); if (!b) { res.writeHead(404); return res.end(); } res.writeHead(200, {'content-type':'image/jpeg','cache-control':'public, max-age=31536000, immutable'}); return res.end(b); }
   if (u === '/rooms') { res.writeHead(200, {'content-type':'application/json','cache-control':'no-store','access-control-allow-origin':'*'}); return res.end(JSON.stringify(listPublic())); }
-  if (u === '/lb') { res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'}); return res.end(JSON.stringify(A.lb())); }
+  if (u === '/lb') { const L = A.lb(); const hide = e => isAdm(e.u) && !(A.acct(A.key(e.u)) || {}).admOff; for (const k of Object.keys(L)) L[k] = L[k].filter(e => !hide(e)); res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'}); return res.end(JSON.stringify(L)); }
   if (u === '/ice') { let ice = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]; try { if (process.env.TURN_JSON) ice = ice.concat(JSON.parse(process.env.TURN_JSON)); } catch {} res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'}); return res.end(JSON.stringify(ice)); }
   if (u === '/') u = '/index.html';
   const f = path.join(__dirname, 'public', path.normalize(u).replace(/^(\.\.[/\\])+/, ''));

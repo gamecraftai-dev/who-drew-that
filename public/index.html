@@ -124,7 +124,7 @@ function onMsg(m){
  if(m.t==='giftcode'){AUTH.coin10k=m.code;toast('🎁 '+m.code);return render()}
  if(m.t==='profile'){AUTH=m.profile;return render()}
  if(m.t==='buyres'){toast(m.ok?'🪙 ✅':(m.m==='poor'?'🪙 '+at2('poork'):(m.m||'—')));return}
- if(m.t==='authok'){AUTH=m.profile;MYPIC=m.profile.pv?m.profile.ak+'.'+m.profile.pv:'';S.name=m.profile.user;localStorage.wdtAcct=1;localStorage.wdtAT=m.tok;localStorage.wdtUser=m.profile.user;save();authErr='';return render()}
+ if(m.t==='authok'){AUTH=m.profile;MYPIC=m.profile.pv?m.profile.ak+'.'+m.profile.pv:'';S.name=m.profile.user;if(m.profile.admin)S.admOff=!!m.profile.admOff;localStorage.wdtAcct=1;localStorage.wdtAT=m.tok;localStorage.wdtUser=m.profile.user;save();authErr='';return render()}
  if(m.t==='autherr'){if(m.m==='badlogin'&&localStorage.wdtAT&&!AUTH){delete localStorage.wdtAT}const ae=document.getElementById('aerr');const mm=(AT[S.lang]&&AT[S.lang][m.m])||AT.en[m.m]?at(m.m):at2(m.m);if(ae){ae.textContent=mm;return}authErr=mm;toast(mm);return render()}
  if(m.t==='joined'){me=m.id;localStorage.wdtTok=m.token;sessionStorage.wdtTok=m.token;wantRejoin=true;if(OFFLINE)send({t:'bots',n:4})}
  else if(m.t==='err'){toast(t('err')[m.m]||m.m);if(m.m==='norejoin'){st=null;me=null;wantRejoin=null;localStorage.removeItem('wdtTok');sessionStorage.removeItem('wdtTok');screen='home';render()}}
@@ -178,7 +178,7 @@ function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  document.querySelectorAll('[data-jc]').forEach(b=>b.onclick=()=>{if(need())send({t:'join',code:b.dataset.jc,name:S.name,av:S.av})});
  document.getElementById('join').onclick=()=>{const n=need();if(n)send({t:'join',code:document.getElementById('cd').value.trim(),name:n,av:S.av})};
  document.getElementById('vip').onclick=()=>{screen='vip';render()};document.getElementById('bg').onclick=()=>{nm();screen='settings';render()};document.getElementById('bs').onclick=()=>{nm();screen='shop';render()};document.getElementById('bt').onclick=()=>{nm();screen='stats';render()};
- const admb=document.getElementById('adm');if(admb)admb.onclick=()=>{S.admOff=!S.admOff;save();toast('Admin mode '+(S.admOff?'OFF':'ON'));renderHome()}
+ const admb=document.getElementById('adm');if(admb)admb.onclick=()=>{S.admOff=!S.admOff;save();send({t:'admoff',off:S.admOff});toast('Admin mode '+(S.admOff?'OFF':'ON'));renderHome()}
  document.getElementById('blb').onclick=()=>{screen='lb';render()};
  document.getElementById('howto').onclick=()=>{const v=document.getElementById('vover');v.style.display='block';const vv=document.getElementById('vhow');vv.currentTime=0;vv.play().catch(()=>{})};
  document.getElementById('vclose').onclick=()=>{const vv=document.getElementById('vhow');vv.pause();document.getElementById('vover').style.display='none'}}
