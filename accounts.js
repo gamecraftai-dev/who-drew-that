@@ -28,18 +28,28 @@ function reservedName(u) {
   return n.includes('crimson') || n.includes('crimason');
 }
 const hash = (p, salt) => crypto.scryptSync(p, salt, 32).toString('hex');
+const normEmail = e => String(e || '').trim().toLowerCase().slice(0, 60);
 function signup(o) {
   const u = String(o.user || '').trim().slice(0, 16), p = String(o.pass || '');
   if (u.length < 3 || !/^[\p{L}\p{N}_. -]+$/u.test(u)) return { err: 'baduser' };
   if (reservedName(u)) return { err: 'reserved' };
   if (p.length < 6 || p.length > 64) return { err: 'badpass' };
   if (db[key(u)]) return { err: 'taken' };
+  const em = normEmail(o.email); if (em && users().some(x => x.email === em)) return { err: 'emailtaken' };
   const salt = crypto.randomBytes(16).toString('hex'), tok = crypto.randomBytes(24).toString('hex');
-  db[key(u)] = { user: u, salt, h: hash(p, salt), city: String(o.city || '').slice(0, 30), country: String(o.country || '').slice(0, 30), age: Math.max(5, Math.min(99, +o.age || 18)), av: +o.av || 0, tokens: [crypto.createHash('sha256').update(tok).digest('hex')], created: Date.now(), vipTier: 0, stats: { g: 0, w: 0, wi: 0, wn: 0, pts: 0, ce: 0, secs: 0 }, owns: { f: [0], b: [0] } };
+  db[key(u)] = { user: u, email: em, salt, h: hash(p, salt), city: String(o.city || '').slice(0, 30), country: String(o.country || '').slice(0, 30), age: Math.max(5, Math.min(99, +o.age || 18)), av: +o.av || 0, tokens: [crypto.createHash('sha256').update(tok).digest('hex')], created: Date.now(), vipTier: 0, stats: { g: 0, w: 0, wi: 0, wn: 0, pts: 0, ce: 0, secs: 0 }, owns: { f: [0], b: [0] } };
   save(); return { acct: db[key(u)], tok };
 }
+const byEmail = e => { const em = normEmail(e); return em ? users().find(a => a.email === em) || null : null; };
+function setPassword(user, pass) {
+  const a = db[key(user)], p = String(pass || ''); if (!a) return { err: 'nouser' };
+  if (p.length < 6 || p.length > 64) return { err: 'badpass' };
+  const salt = crypto.randomBytes(16).toString('hex'), tok = crypto.randomBytes(24).toString('hex');
+  a.salt = salt; a.h = hash(p, salt); a.tokens = [crypto.createHash('sha256').update(tok).digest('hex')];
+  save(); return { acct: a, tok };
+}
 function login(o) {
-  const a = db[key(o.user)]; if (!a) return { err: 'nouser' };
+  let a = db[key(o.user)]; if (!a && String(o.user || '').includes('@')) a = byEmail(o.user); if (!a) return { err: 'nouser' };
   const h = hash(String(o.pass || ''), a.salt); if (!crypto.timingSafeEqual(Buffer.from(h), Buffer.from(a.h))) return { err: 'badlogin' };
   const tok = crypto.randomBytes(24).toString('hex'); a.tokens = (a.tokens || []).slice(-4).concat(crypto.createHash('sha256').update(tok).digest('hex')); save(); return { acct: a, tok };
 }
@@ -70,4 +80,4 @@ function lb() { const es = users().map(a => { const s = Object.assign(ST0(), a.s
     vip: es.filter(x => x.vt > 0).sort((a, b) => b.vt - a.vt || b.d - a.d).slice(0, 20).map(x => ({ u: x.u, av: x.av, pv: x.pv, vt: x.vt, d: x.d })) }; }
 function setLoc(user, country, city) { const a = db[key(user)]; if (!a) return false; a.country = String(country || '').slice(0, 30); a.city = String(city || '').slice(0, 30); save(); return true; }
 const pub = a => ({ vip: vipd(a) > 0, vipd: vipd(a), vipTier: tier(a), mult: mult(a), coins: a.coins || 0, cards: a.cards || 0, perks: a.perks || {}, stats: Object.assign(ST0(), a.stats), owns: a.owns || { f: [0], b: [0] }, pv: a.picv || '', ak: key(a.user), user: a.user, city: a.city, country: a.country, age: a.age, coin10k: a.coin10k || '', admOff: !!a.admOff, skins: a.skins || [] });
-module.exports = { grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName, setLoc, setAdmOff, mkCode, redeem };
+module.exports = { grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName, setLoc, setAdmOff, mkCode, redeem, byEmail, setPassword };

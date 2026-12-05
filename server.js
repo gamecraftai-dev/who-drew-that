@@ -3,6 +3,65 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const { WebSocketServer } = require('ws');
 const { W, clean } = require('./words');
 const A = require('./accounts'); A.load();
+const MAILER = require('./mailer');
+const pending = new Map();
+const normEmail = e => String(e || '').trim().toLowerCase().slice(0, 60);
+const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+function issueCode(email, kind, data) {
+  const code = String(crypto.randomInt(100000, 1000000));
+  pending.set(email, { code, kind, data, exp: now() + 600000, tries: 0, last: now() });
+  return code;
+}
+function checkCode(email, code) {
+  const p = pending.get(email); if (!p || now() > p.exp) return 'expired';
+  if (++p.tries > 5) { pending.delete(email); return 'slow';
+  }
+  const a = crypto.createHash('sha256').update(String(code || '')).digest(), b = crypto.createHash('sha256').update(p.code).digest();
+  if (!crypto.timingSafeEqual(a, b)) return 'badcode';
+  pending.delete(email); return null;
+}
+async function authMail(ws, m) {
+  const email = normEmail(m.email);
+  if (m.t === 'signup2') {
+    const user = String(m.user || '').trim().slice(0, 16);
+    if (!validEmail(email)) return send(ws, { t: 'autherr', m: 'bademail' });
+    if (user.length < 3 || !/^[\p{L}\p{N}_. -]+$/u.test(user)) return send(ws, { t: 'autherr', m: 'baduser' });
+    if (A.reservedName(user)) return send(ws, { t: 'autherr', m: 'reserved' });
+    if (A.exists(user)) return send(ws, { t: 'autherr', m: 'taken' });
+    if (A.byEmail(email)) return send(ws, { t: 'autherr', m: 'emailtaken' });
+    const p0 = pending.get(email); if (p0 && now() - p0.last < 60000) return send(ws, { t: 'autherr', m: 'slow' });
+    const code = issueCode(email, 'signup', { user, city: String(m.city || '').slice(0, 30), country: String(m.country || '').slice(0, 30), age: m.age, av: m.av });
+    const r = await MAILER.sendCode(email, code, 'signup');
+    if (!r.ok) { pending.delete(email); return send(ws, { t: 'autherr', m: 'mailfail' }); }
+    return send(ws, { t: 'needcode', email, kind: 'signup' });
+  }
+  if (m.t === 'signup2v') {
+    const p = pending.get(email); if (!p || p.kind !== 'signup') return send(ws, { t: 'autherr', m: 'expired' });
+    const pass = String(m.pass || ''); if (pass.length < 6 || pass.length > 64) return send(ws, { t: 'autherr', m: 'badpass' });
+    const err = checkCode(email, m.code); if (err) return send(ws, { t: 'autherr', m: err });
+    const o = A.signup({ ...p.data, pass, email });
+    if (o.err) return send(ws, { t: 'autherr', m: o.err });
+    return send(ws, { t: 'authok', tok: o.tok, profile: { ...A.pub(o.acct), admin: isAdm(o.acct.user), adminpw: (process.env.ADMIN_PASS || '').length >= 6 } });
+  }
+  if (m.t === 'forgot') {
+    if (!validEmail(email)) return send(ws, { t: 'autherr', m: 'bademail' });
+    const a = A.byEmail(email); if (!a) return send(ws, { t: 'autherr', m: 'noemail' });
+    const p0 = pending.get(email); if (p0 && now() - p0.last < 60000) return send(ws, { t: 'autherr', m: 'slow' });
+    const code = issueCode(email, 'reset', { user: a.user });
+    const r = await MAILER.sendCode(email, code, 'reset');
+    if (!r.ok) { pending.delete(email); return send(ws, { t: 'autherr', m: 'mailfail' }); }
+    return send(ws, { t: 'needcode', email, kind: 'reset' });
+  }
+  if (m.t === 'reset2') {
+    const p = pending.get(email); if (!p || p.kind !== 'reset') return send(ws, { t: 'autherr', m: 'expired' });
+    const pass = String(m.pass || ''); if (pass.length < 6 || pass.length > 64) return send(ws, { t: 'autherr', m: 'badpass' });
+    const err = checkCode(email, m.code); if (err) return send(ws, { t: 'autherr', m: err });
+    const o = A.setPassword(p.data.user, pass);
+    if (o.err) return send(ws, { t: 'autherr', m: o.err });
+    return send(ws, { t: 'authok', tok: o.tok, profile: { ...A.pub(o.acct), admin: isAdm(o.acct.user), adminpw: (process.env.ADMIN_PASS || '').length >= 6 } });
+  }
+}
+const AUTHMAIL_T = ['signup2', 'signup2v', 'forgot', 'reset2'];
 const createEngine = require('./engine');
 const uck = {};
 const PORT = process.env.PORT || 8080;
@@ -47,7 +106,7 @@ wss.on('connection', ws => {
   ws.on('message', buf => {
     const t0 = now(); if (t0 - ws.rate.t > 1000) ws.rate = { n: 0, t: t0 }; if (++ws.rate.n > 60) return;
     let m; try { m = JSON.parse(buf); } catch { return; } if (!m || typeof m.t !== 'string') return;
-    try { engine.handle(ws, m); } catch (e) { console.error(e); }
+    try { if (AUTHMAIL_T.includes(m.t)) authMail(ws, m).catch(e => console.error(e)); else engine.handle(ws, m); } catch (e) { console.error(e); }
   });
   ws.on('close', () => engine.onClose(ws));
 });
