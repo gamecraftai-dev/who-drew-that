@@ -152,7 +152,7 @@ function connect() {
 }
 
 process.on('SIGTERM', () => { stopped = true; try { send({ t: 'leave' }); } catch {} setTimeout(() => process.exit(0), 500); });
-const iv = setInterval(() => { if (ws && ws.readyState === 1) send({ t: 'ping' }); }, 25000);
+const iv = setInterval(() => { if (ws && ws.readyState === 1) send({ t: 'ping' }); }, 15000);
 iv.unref();
 connect();
 LOG('bot starting as ' + USER);

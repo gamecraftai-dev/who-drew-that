@@ -459,7 +459,13 @@ function listPublic() { return [...rooms.values()].filter(x => (x.isPublic || x.
 
 function onClose(ws) { const c = ws.ctx; if (!c || c.p.ws !== ws) return; const { r, p } = c; p.conn = false;
   if (p.spec) { r.specs = (r.specs || []).filter(x => x !== p); broadcast(r); return; }
-  if (r.phase === 'lobby') return removePlayer(r, p);
+  if (r.phase === 'lobby') {
+    if (humans(r).length) return removePlayer(r, p);
+    // Last human dropped from a lobby: hold the room for a rejoin grace so a flaky connection can return with its token instead of losing the room (and its code).
+    r.emptySince = now();
+    setTimeout(() => { try { if (rooms.get(r.code) === r && r.phase === 'lobby' && !humans(r).length) { r.players = []; rooms.delete(r.code); } } catch (e) {} }, 90000);
+    return broadcast(r);
+  }
   if (!humans(r).length) r.emptySince = now();
   if (r.hostId === p.id && humans(r)[0]) r.hostId = humans(r)[0].id;
   broadcast(r); }
