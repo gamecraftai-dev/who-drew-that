@@ -27,6 +27,7 @@ const rooms = engine.rooms;
 const listPublic = engine.listPublic;
 const server = http.createServer((req, res) => {
   let u = req.url.split('?')[0];
+  if (u === '/online') { res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'}); return res.end(JSON.stringify({ n: wss ? wss.clients.size : 0 })); }
   if (u === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true,rooms:rooms.size,up:Math.round(process.uptime())})); }
   if (u.startsWith('/u/')) { const ip = req.socket.remoteAddress; const k = 'u' + ip; uck[k] = (uck[k] || []).filter(x => now() - x < 10000); if (uck[k].length > 20) { res.writeHead(429); return res.end('{}'); } uck[k].push(now()); let nm = ''; try { nm = decodeURIComponent(u.slice(3)); } catch {} res.writeHead(200, {'content-type':'application/json','cache-control':'no-store'}); return res.end(JSON.stringify({ free: !A.exists(nm) && !A.reservedName(nm), ok: nm.trim().length >= 3 && !A.reservedName(nm) })); }
   if (u.startsWith('/pic/')) { const b = A.getPic(decodeURIComponent(u.slice(5))); if (!b) { res.writeHead(404); return res.end(); } res.writeHead(200, {'content-type':'image/jpeg','cache-control':'public, max-age=31536000, immutable'}); return res.end(b); }
