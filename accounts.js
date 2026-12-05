@@ -2,7 +2,7 @@
 const crypto = require('crypto'), fs = require('fs'), https = require('https');
 const FILE = process.env.ACCTS_FILE || '/tmp/wdt-accounts.json';
 const GH_TOKEN = process.env.GH_TOKEN, GH_REPO = process.env.GH_REPO, GH_PATH = 'accounts.json';
-let db = {}, sha = null, dirty = false, saving = false;
+let db = {}, sha = null, dirty = false, saving = false, loaded = !(GH_TOKEN && GH_REPO), loadFail = 0;
 function gh(method, body) {
   return new Promise((res, rej) => {
     const d = body ? JSON.stringify(body) : null;
@@ -11,10 +11,16 @@ function gh(method, body) {
   });
 }
 async function load() {
-  try { if (GH_TOKEN && GH_REPO) { const r = await gh('GET'); if (r.s === 200) { sha = r.j.sha; db = JSON.parse(Buffer.from(r.j.content, 'base64').toString()); } } else if (fs.existsSync(FILE)) db = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { console.error('acct load', e.message); }
-  console.log('accounts loaded:', Object.keys(db).length);
+  try {
+    if (GH_TOKEN && GH_REPO) { const r = await gh('GET'); if (r.s === 200) { sha = r.j.sha; db = JSON.parse(Buffer.from(r.j.content, 'base64').toString()); loaded = true; } else { console.error('acct load gh status', r.s); retryLoad(); return; } }
+    else if (fs.existsSync(FILE)) { db = JSON.parse(fs.readFileSync(FILE, 'utf8')); loaded = true; }
+    else loaded = true;
+  } catch (e) { console.error('acct load', e.message); retryLoad(); return; }
+  loadFail = 0; console.log('accounts loaded:', Object.keys(db).length);
 }
+function retryLoad() { const d = Math.min(300000, 5000 * Math.pow(2, loadFail++)); console.error('acct load failed, retrying in ' + d + 'ms'); setTimeout(load, d).unref(); }
 async function save() {
+  if (!loaded) { console.error('acct save BLOCKED until initial load completes'); dirty = false; return; }
   if (saving) { dirty = true; return; } saving = true; dirty = false;
   try { if (GH_TOKEN && GH_REPO) { const r = await gh('PUT', { message: 'acct', content: Buffer.from(JSON.stringify(db)).toString('base64'), ...(sha ? { sha } : {}) }); if (r.j.content) sha = r.j.content.sha; else if (r.s === 409 || r.s === 422) { const g = await gh('GET'); if (g.s === 200) sha = g.j.sha; dirty = true; } } else fs.writeFileSync(FILE, JSON.stringify(db)); } catch (e) { console.error('acct save', e.message); dirty = true; }
   saving = false; if (dirty) setTimeout(save, 2000);
@@ -31,6 +37,7 @@ const hash = (p, salt) => crypto.scryptSync(p, salt, 32).toString('hex');
 const normEmail = e => String(e || '').trim().toLowerCase().slice(0, 60);
 function signup(o) {
   const u = String(o.user || '').trim().slice(0, 16), p = String(o.pass || '');
+  if (!loaded) return { err: 'busy' };
   if (u.length < 3 || !/^[\p{L}\p{N}_. -]+$/u.test(u)) return { err: 'baduser' };
   if (reservedName(u)) return { err: 'reserved' };
   if (p.length < 6 || p.length > 64) return { err: 'badpass' };
@@ -131,4 +138,4 @@ function tournBoard(week) { const t = tdb(); if (t.week !== week) return []; ret
 function tournFinalize(week) { const t = tdb(); if (t.week !== week || t.done) return null; t.done = true; const top = tournBoard(week).slice(0, 3); top.forEach((x, i) => { const a2 = db[key(x.u)]; if (a2) a2.coins = (a2.coins || 0) + TOURN_PRIZES[i]; }); t.champ = top.length ? top[0].u : ''; save(); return top; }
 function tournChamp() { return tdb().champ || ''; }
 
-module.exports = { rename, RENAME_COST, tournAdd, tournBoard, tournFinalize, tournChamp, order, myOrders, pendingOrders, allOrders, setOrder, grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName, setLoc, setAdmOff, mkCode, redeem, byEmail, setPassword };
+module.exports = { ready: () => loaded, rename, RENAME_COST, tournAdd, tournBoard, tournFinalize, tournChamp, order, myOrders, pendingOrders, allOrders, setOrder, grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName, setLoc, setAdmOff, mkCode, redeem, byEmail, setPassword };

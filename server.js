@@ -37,6 +37,7 @@ async function authMail(ws, m) {
     return send(ws, { t: 'needcode', email, kind: 'signup' });
   }
   if (m.t === 'signup2v') {
+    if (!A.ready()) return send(ws, { t: 'autherr', m: 'busy' });
     const p = pending.get(email); if (!p || p.kind !== 'signup') return send(ws, { t: 'autherr', m: 'expired' });
     const pass = String(m.pass || ''); if (pass.length < 6 || pass.length > 64) return send(ws, { t: 'autherr', m: 'badpass' });
     const err = checkCode(email, m.code); if (err) return send(ws, { t: 'autherr', m: err });
@@ -71,7 +72,7 @@ const isAdm = u => !!u && (process.env.ADMIN_USERS || '').toLowerCase().split(',
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const now = () => Date.now();
 const engine = createEngine({
-  W, clean, rid: () => crypto.randomBytes(6).toString('hex'), env: process.env,
+  W, clean, ready: () => A.ready(), rid: () => crypto.randomBytes(6).toString('hex'), env: process.env,
   send: (p, o) => send(p.ws, o), sendws: (ws, o) => send(ws, o),
   picv: k => A.picv(k), tierK: k => A.tierK(k), isAdm: k => isAdm(k), acct: k => A.acct(k),
   award: (k, d) => A.award(k, d), pub: a => A.pub(a), mult: a => A.mult(a),

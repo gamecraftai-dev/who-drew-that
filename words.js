@@ -74,5 +74,5 @@ const W = [
 ["Space","فضاء","Astronaut","رائد فضاء","A special job","مهنة خاصة",["They float in space","They train for years","They wear white suits"],["يطفون في الفضاء","يتدربون سنوات","يلبسون بدلات بيضاء"]]
 ];
 const BAD = ["fuck","shit","bitch","sex","porn","dick","nigg","cunt","asshole","زب","كس","شرموط","عاهر","قحب","نيك","منيك","زمل"];
-function clean(s){ s=String(s||"").slice(0,80); let l=s.toLowerCase(); for(const b of BAD){ if(l.includes(b)) return null; } return s; }
+function clean(s){ s=String(s||"").slice(0,80); if(!s.trim()) return null; const tokens=s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(t=>t); for(const b of BAD){ for(const t of tokens){ if(t===b) return null; } } return s; }
 const _exp = { W, clean }; if (typeof module !== 'undefined' && module.exports) module.exports = _exp; else { window.W = W; window.clean = clean; }

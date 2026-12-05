@@ -50,7 +50,7 @@ const humans = r => r.players.filter(p => p.conn && !p.bot);
 const BOTNAMES = ['Sami','Layla','Yassin','Noor','Zaki','Hana','Omar','Rita'];
 function setPhase(r, phase, secs) {
   clearTimeout(r.timer); r.phase = phase; r.ends = secs ? now() + secs * 1000 : 0;
-  if (secs) r.timer = setTimeout(() => onTimeout(r), secs * 1000 + 50);
+  if (secs) r.timer = setTimeout(() => { try { onTimeout(r); } catch (e) { console.error('PHASE-ERR', r.code, r.phase, e.message); try { r.players.forEach(p => { try { H.send(p, { t: 'err', m: 'roomreset' }); p.conn = false; } catch (_) {} }); r.players = []; rooms.delete(r.code); } catch (_) {} } }, secs * 1000 + 50);
   broadcast(r); botsAct(r);
 }
 function view(r, p) {
@@ -191,6 +191,7 @@ function removePlayer(r, p) {
 }
 const isAdm = u => !!u && H.adminUsers().toLowerCase().split(',').map(x => x.trim()).filter(Boolean).includes(H.key(u));
 function join(ws, r, name, av) {
+  if (H.ready && !H.ready()) return H.sendws(ws, { t: 'autherr', m: 'busy' });
   if (r.phase !== 'lobby') return H.sendws(ws, { t: 'err', m: 'started' });
   if (r.players.length >= (r.maxP || 6)) { const b = r.players.find(x => x.bot); if (b) r.players = r.players.filter(x => x !== b); else return H.sendws(ws, { t: 'err', m: 'full' }); }
   const nm = H.clean(name); if (!nm || !nm.trim()) return H.sendws(ws, { t: 'err', m: 'name' });
@@ -219,7 +220,7 @@ function handle(ws, m) {
     if (it.tier) o.vipTier = Math.max(1, Math.min(3, it.tier | 0));
     if (!o.vip && !o.vipDays && !o.coins && !o.cards && !o.perks) return H.sendws(ws, { t: 'giftres', ok: false, m: 'empty', user: u });
     const res = H.grant(u, o); console.log('GIFT', H.key(ws.acct.user), 'to', H.key(u), JSON.stringify(o), !!res); return H.sendws(ws, { t: 'giftres', ok: !!res, user: u, res }); }
-  if (m.t === 'redeem') { if (!ws.acct) return H.sendws(ws, { t: 'redeemres', ok: false, m: 'needlogin' }); ws.admN = (ws.admN || []).filter(x => now() - x < 60000); if (ws.admN.length >= 6) return H.sendws(ws, { t: 'redeemres', ok: false, m: 'slow' }); ws.admN.push(now()); const rr = H.redeem(ws.acct.user, m.code); if (rr.err) return H.sendws(ws, { t: 'redeemres', ok: false, m: rr.err }); H.sendws(ws, { t: 'redeemres', ok: true, r: rr.r }); H.sendws(ws, { t: 'profile', profile: { ...H.pub(ws.acct), admin: H.isAdm(ws.acct.user), adminpw: H.adminpw() } }); return; }
+  if (m.t === 'redeem') { if (!ws.acct) return H.sendws(ws, { t: 'redeemres', ok: false, m: 'needlogin' }); const rk = H.key(ws.acct.user) + '|' + (ws.ip || ''); ws.admN = (ws.admN || []).filter(x => now() - x < 60000); if (ws.admN.length >= 6) return H.sendws(ws, { t: 'redeemres', ok: false, m: 'slow' }); ws.admN.push(now()); ws.admN.push(now()); const rr = H.redeem(ws.acct.user, m.code); if (rr.err) return H.sendws(ws, { t: 'redeemres', ok: false, m: rr.err }); H.sendws(ws, { t: 'redeemres', ok: true, r: rr.r }); H.sendws(ws, { t: 'profile', profile: { ...H.pub(ws.acct), admin: H.isAdm(ws.acct.user), adminpw: H.adminpw() } }); return; }
   if (m.t === 'mkcode') { const adm = H.isAdm(ws.acct && ws.acct.user); const pw = H.env.ADMIN_PASS || ''; const need = pw.length >= 6; const good = !need || (() => { try { const a = H.sha256(String(m.code || '')), b = H.sha256(pw); return H.safeEq(a, b); } catch { return false; } })(); if (!adm || !good) return H.sendws(ws, { t: 'mkcoderes', ok: false, m: 'denied' }); const c = H.mkCode({ coins: m.coins | 0, cards: m.cards | 0, vipDays: m.vipDays | 0, tier: m.tier | 0, skin: m.skin | 0 }); if (!c) return H.sendws(ws, { t: 'mkcoderes', ok: false, m: 'empty' }); console.log('MKCODE', H.key(ws.acct.user), c, JSON.stringify({ coins: m.coins | 0, cards: m.cards | 0, vipDays: m.vipDays | 0, skin: m.skin | 0 })); return H.sendws(ws, { t: 'mkcoderes', ok: true, code: c }); }
   if (m.t === 'rename') {
     if (!ws.acct) return H.sendws(ws, { t: 'renameres', ok: false, m: 'needlogin' });
@@ -249,7 +250,8 @@ function handle(ws, m) {
     if (m.t === 'admorder') { const r = H.setOrder(String(m.id || ''), String(m.st || '')); if (r.ok) console.log('ORDER-' + r.order.status.toUpperCase(), r.order.id, r.order.user); const pr = H.byOrderUser(r.order && r.order.user); if (r.ok && pr) for (const c of H.clientsOf(r.order.user)) H.sendws(c, { t: 'profile', profile: { ...H.pub(pr), admin: H.isAdm(r.order.user), adminpw: H.adminpw() } }); if (!r.ok) return H.sendws(ws, { t: 'admordersres', ok: false, m: r.err }); }
     return H.sendws(ws, { t: 'admordersres', ok: true, list: H.allOrders() });
   }
-  if (m.t === 'signup' || m.t === 'login' || m.t === 'resume') {
+  if (m.t === 'signup') return H.sendws(ws, { t: 'autherr', m: 'nosignup' });
+  if (m.t === 'login' || m.t === 'resume') {
     const now0 = Date.now(); ws.authN = (ws.authN || []).filter(x => now0 - x < 60000); if (m.t !== 'resume' && ws.authN.length >= 8) return H.sendws(ws, { t: 'autherr', m: 'slow' });
     let o; if (m.t === 'resume') { const a = H.byToken(m.user, m.tok); o = a ? { acct: a, tok: m.tok } : { err: 'badlogin' }; } else o = m.t === 'signup' ? H.signup(m) : H.login(m);
     if (o.err) { if (m.t !== 'resume') ws.authN.push(now0); console.log('AUTH-FAIL', m.t, String(m.user || '').slice(0, 20), o.err); return H.sendws(ws, { t: 'autherr', m: o.err }); }
