@@ -7,7 +7,9 @@ const CODE_FILE = '/tmp/room-code.txt';
 const LOG = m => { const line = new Date().toISOString() + ' ' + m; console.log(line); };
 
 const [USER, PASS] = fs.readFileSync(CRED, 'utf8').split('\n').map(s => s.trim());
-let ws, myId = null, myToken = null, roomCode = null, phase = 'lobby', players = [], turn = null, you = {};
+let ws, myId = null, myToken = null, roomCode = null, lastMsg = Date.now();
+const ROOMFILE = '/tmp/instinct-room.json';
+try { const saved = JSON.parse(fs.readFileSync(ROOMFILE, 'utf8')); roomCode = saved.code || null; myToken = saved.token || null; } catch {} phase = 'lobby', players = [], turn = null, you = {};
 let drawnTurn = -1, readySent = false, voteSent = false, wcSent = false, mathSent = false, quizSent = false, guessSent = false, defSent = false;
 let lobbyStartTimer = null, resultTimer = null, greeted = new Set();
 let wcLetter = null, mathQ = null;
@@ -121,6 +123,7 @@ function onMsg(m) {
   if (m.t === 'joined') {
     myId = m.id; myToken = m.token; roomCode = m.code;
     fs.writeFileSync(CODE_FILE, roomCode + '\n');
+    fs.writeFileSync(ROOMFILE, JSON.stringify({ code: roomCode, token: myToken }));
     LOG('JOINED room ' + roomCode + ' as id ' + myId);
     setTimeout(() => send({ t: 'bots', n: 4 }), 600);
     return;
@@ -137,7 +140,7 @@ function onMsg(m) {
   }
   if (m.t === 'err') {
     LOG('ERR ' + m.m);
-    if (m.m === 'norejoin' || m.m === 'noroom') { roomCode = null; myToken = null; try { fs.unlinkSync(CODE_FILE); } catch {} setTimeout(() => send({ t: 'create', maxP: 4, drawSecs: 20, discSecs: 180 }), 500); }
+    if (m.m === 'norejoin' || m.m === 'noroom') { roomCode = null; myToken = null; try { fs.unlinkSync(CODE_FILE); fs.unlinkSync(ROOMFILE); } catch {} setTimeout(() => send({ t: 'create', maxP: 4, drawSecs: 20, discSecs: 180 }), 500); }
     return;
   }
 }
@@ -145,14 +148,16 @@ function onMsg(m) {
 function connect() {
   if (stopped) return;
   ws = new WS(BASE);
-  ws.on('open', () => { LOG('connected'); send({ t: 'login', user: USER, pass: PASS }); });
-  ws.on('message', d => { try { onMsg(JSON.parse(d)); } catch {} });
+  ws.on('open', () => { LOG('connected'); lastMsg = Date.now(); send({ t: 'login', user: USER, pass: PASS }); });
+  ws.on('message', d => { lastMsg = Date.now(); try { onMsg(JSON.parse(d)); } catch {} });
   ws.on('error', e => LOG('ws error ' + e.message));
   ws.on('close', () => { LOG('closed; reconnecting in 4s'); if (!stopped) setTimeout(connect, 4000); });
 }
 
 process.on('SIGTERM', () => { stopped = true; try { send({ t: 'leave' }); } catch {} setTimeout(() => process.exit(0), 500); });
 const iv = setInterval(() => { if (ws && ws.readyState === 1) send({ t: 'ping' }); }, 15000);
+const wd = setInterval(() => { if (ws && ws.readyState === 1 && Date.now() - lastMsg > 45000) { LOG('watchdog: server silent 45s, forcing reconnect'); try { ws.terminate(); } catch {} } }, 10000);
+wd.unref();
 iv.unref();
 connect();
 LOG('bot starting as ' + USER);
