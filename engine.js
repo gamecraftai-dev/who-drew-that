@@ -67,6 +67,7 @@ function view(r, p) {
     hostLine: r.host, tied: r.tied, accused: r.accused, lobbyEnds: r.lobbyEnds || 0, pub: r.isPublic, tn: !!r.isTournament };
   if (r.phase === 'wc' || r.phase === 'wcr') { o.wc = { letter: r.wcLetter, sent: r.wcWords && r.wcWords[p.id] !== undefined }; if (r.phase === 'wcr') o.wcRes = r.wcRes; }
   if (r.phase === 'quiz' || r.phase === 'quizr') { o.quiz = { q: { en: r.qzQ.q[0], ar: r.qzQ.q[1] }, sent: r.qzAns && r.qzAns[p.id] !== undefined }; if (r.phase === 'quizr') o.quizRes = r.qzRes; }
+  if (r.phase === 'math' || r.phase === 'mathr') { o.math = { q: r.mathQ.q, sent: r.mathAns && r.mathAns[p.id] !== undefined }; if (r.phase === 'mathr') o.mathRes = r.mathRes; }
   if (r.phase === 'copy') o.copy = { by: r.copyBy, ghost: r.origStrokes || [] };
   o.custom = r.customWords ? r.customWords.length : 0;
   if (r.phase === 'result' || r.phase === 'guess') {
@@ -104,7 +105,7 @@ const QZ = [
   { q: ["How does it feel?", "ما ملمسه؟"], en: ['soft', 'hard', 'smooth', 'rough', 'warm'], ar: ['ناعم', 'صلب', 'أملس', 'خشن', 'دافئ'] },
   { q: ["Would you want one?", "هل تريد واحدا؟"], en: ['yes!', 'no way', 'maybe', 'already have one'], ar: ['نعم!', 'أبدا', 'ربما', 'عندي واحد'] }
 ];
-const T = { reveal: +(H.env.T_REVEAL||0) || 7, quiz: +(H.env.T_QUIZ||0) || 25, quizr: +(H.env.T_QUIZR||0) || 8, copy: +(H.env.T_COPY||0) || 30, vote: +(H.env.T_VOTE||0) || 40, runoff: +(H.env.T_RUNOFF||0) || 15, defense: +(H.env.T_DEFENSE||0) || 20, guess: +(H.env.T_GUESS||0) || 20, wc: +(H.env.T_WC||0) || 20, wcr: +(H.env.T_WCR||0) || 7 };
+const T = { math: +(H.env.T_MATH||0) || 15, mathr: +(H.env.T_MATHR||0) || 6, reveal: +(H.env.T_REVEAL||0) || 7, quiz: +(H.env.T_QUIZ||0) || 25, quizr: +(H.env.T_QUIZR||0) || 8, copy: +(H.env.T_COPY||0) || 30, vote: +(H.env.T_VOTE||0) || 40, runoff: +(H.env.T_RUNOFF||0) || 15, defense: +(H.env.T_DEFENSE||0) || 20, guess: +(H.env.T_GUESS||0) || 20, wc: +(H.env.T_WC||0) || 20, wcr: +(H.env.T_WCR||0) || 7 };
 const MIN_DRAW = +(H.env.T_MINDRAW||0) || 10;
 const MIN_DISC = +(H.env.T_MINDISC||0) || 30;
 const LOBBY_MS = +(H.env.T_LOBBY||0) || 15000;
@@ -112,6 +113,8 @@ function startQuiz(r) { r.qzQ = pick(QZ); r.qzAns = {}; r.qzRes = null; r.host =
 function showQuiz(r) { r.qzRes = live(r).map(p => ({ id: p.id, ans: (r.qzAns[p.id] || '').slice(0, 30) })); setPhase(r, 'quizr', T.quizr); }
 function startCopy(r) { r.copyBy = pick(live(r)).id; r.origStrokes = r.strokes; r.strokes = []; r.host = host('copy'); for (const p of r.players) H.send(p, { t: 'clear' }); setPhase(r, 'copy', T.copy); }
 function endCopy(r) { r.strokes = r.origStrokes || r.strokes; r.origStrokes = null; for (const p of r.players) H.send(p, { t: 'strokes', s: r.strokes }); r.host = host('discuss'); setPhase(r, 'discuss', r.settings.discSecs); }
+function startMath(r) { const op = pick(['+', '-', 'x']); let a, b, ans; if (op === 'x') { a = 3 + Math.floor(Math.random() * 7); b = 3 + Math.floor(Math.random() * 7); ans = a * b; } else if (op === '-') { a = 12 + Math.floor(Math.random() * 30); b = 2 + Math.floor(Math.random() * (a - 3)); ans = a - b; } else { a = 7 + Math.floor(Math.random() * 40); b = 5 + Math.floor(Math.random() * 40); ans = a + b; } r.mathQ = { q: a + ' ' + op + ' ' + b, a: String(ans) }; r.mathAns = {}; r.mathWin = null; r.mathRes = null; setPhase(r, 'math', T.math); }
+function showMath(r) { r.mathRes = { win: r.mathWin, a: r.mathQ.a }; setPhase(r, 'mathr', T.mathr); }
 function startWC(r) { r.settings.wcl = r.settings.wcl || 'en'; const set = r.settings.wcl === 'ar' ? WC_AR : WC_EN; r.wcLetter = pick(set); r.wcWords = {}; r.wcRes = null; setPhase(r, 'wc', T.wc); }
 function scoreWC(r) {
   const L = normW(r.wcLetter), cnt = {}, items = [];
@@ -121,9 +124,11 @@ function scoreWC(r) {
 }
 function onTimeout(r) {
   switch (r.phase) {
-    case 'reveal': if (r.settings.wc) startWC(r); else if (r.settings.qz) startQuiz(r); else { r.host = host('draw'); startTurn(r); } break;
+    case 'reveal': if (r.settings.wc) startWC(r); else if (r.settings.math) startMath(r); else if (r.settings.qz) startQuiz(r); else { r.host = host('draw'); startTurn(r); } break;
+    case 'math': showMath(r); break;
+    case 'mathr': if (r.settings.qz) startQuiz(r); else { r.host = host('draw'); startTurn(r); } break;
     case 'wc': scoreWC(r); break;
-    case 'wcr': if (r.settings.qz) startQuiz(r); else { r.host = host('draw'); startTurn(r); } break;
+    case 'wcr': if (r.settings.math) startMath(r); else if (r.settings.qz) startQuiz(r); else { r.host = host('draw'); startTurn(r); } break;
     case 'quiz': showQuiz(r); break;
     case 'quizr': r.host = host('draw'); startTurn(r); break;
     case 'copy': endCopy(r); break;
@@ -257,7 +262,7 @@ function handle(ws, m) {
       r.settings.drawSecs = Math.min(40, Math.max(MIN_DRAW, s.drawSecs | 0 || 20)); r.settings.discSecs = Math.min(300, Math.max(MIN_DISC, s.discSecs | 0 || 180));
       r.settings.rounds = Math.min(3, Math.max(1, s.rounds | 0 || 1)); r.settings.hint = !!s.hint; r.settings.wc = !!s.wc; r.settings.wcl = s.wcl === 'ar' ? 'ar' : 'en';
       r.settings.cat = ['all', ...new Set(H.W.map(w => w[0]))].includes(s.cat) ? s.cat : 'all';
-      r.settings.qz = !!s.qz; r.settings.cp = !!s.cp;
+      r.settings.qz = !!s.qz; r.settings.cp = !!s.cp; r.settings.math = !!s.math;
       if (s.custom !== undefined) { const list = [...new Set(String(s.custom || '').split(/[\n,،;]/).map(w => H.clean(w).trim().slice(0, 24)).filter(w => w.length >= 2))].slice(0, 24); r.customWords = list.length >= 3 ? list : null; }
       return broadcast(r);
     case 'start': if (r.hostId !== p.id || (r.phase !== 'lobby' && r.phase !== 'result')) return;
@@ -270,6 +275,7 @@ function handle(ws, m) {
       const pts = m.pts.slice(0, 40).map(q => [q[0] | 0, q[1] | 0]); if (st.pts.length < 2000) st.pts.push(...pts); return fan(r, p, { t: 's1', pts }); }
     case 'undo': if (!drawOK(r, p)) return; { const st = r.strokes[r.strokes.length - 1]; if (st && st.p === p.id) { r.strokes.pop(); for (const q of r.players) H.send(q, { t: 'strokes', s: r.strokes }); } } return;
     case 'wc': { if (r.phase !== 'wc' || r.wcWords[p.id] !== undefined) return; r.wcWords[p.id] = String(H.clean(m.text) || '').trim().slice(0, 20); if (live(r).every(x => r.wcWords[x.id] !== undefined)) { clearTimeout(r.timer); scoreWC(r); } else broadcast(r); return; }
+    case 'math': { if (r.phase !== 'math' || r.mathAns[p.id] !== undefined) return; const tx = String(H.clean(m.text) || '').trim().slice(0, 10); r.mathAns[p.id] = tx; if (!r.mathWin && tx === r.mathQ.a) { r.mathWin = p.id; p.score += 2; p.miniW = (p.miniW || 0) + 1; clearTimeout(r.timer); showMath(r); } else broadcast(r); return; }
     case 'quiz': { if (r.phase !== 'quiz' || r.qzAns[p.id] !== undefined) return; r.qzAns[p.id] = String(H.clean(m.text) || '').trim().slice(0, 30); if (live(r).every(x => r.qzAns[x.id] !== undefined)) { clearTimeout(r.timer); showQuiz(r); } else broadcast(r); return; }
     case 'chat': { const tx = H.clean(m.text); if (!tx || !tx.trim()) return; if (!['discuss', 'draw', 'vote', 'runoff', 'defense', 'lobby', 'copy'].includes(r.phase)) return;
       for (const q of r.players) H.send(q, { t: 'chat', from: p.id, text: tx.trim().slice(0, 60), kind: m.kind === 'emoji' ? 'emoji' : 'msg' }); return; }
@@ -317,6 +323,7 @@ function botsAct(r) {
   const ph = r.phase, bots = r.players.filter(p => p.bot && p.conn); if (!bots.length && ph !== 'result') return; const stamp = r.round + ph + (r.turn || 0);
   if (ph === 'wc') for (const b of bots) later(r, 2000 + Math.random() * 9000, () => { if (r.phase !== 'wc') return; const l = (BW[r.settings.wcl] || {})[r.wcLetter] || []; r.wcWords[b.id] = l.length && Math.random() < 0.8 ? l[Math.floor(Math.random() * l.length)] : ''; if (live(r).every(x => r.wcWords[x.id] !== undefined)) { clearTimeout(r.timer); scoreWC(r); } else broadcast(r); });
   if (ph === 'draw') { const d = byId(r, r.order[r.turn]); if (d && d.bot) later(r, 2000 + Math.random() * 7000, () => { if (r.phase === 'draw' && r.order[r.turn] === d.id) { drawShape(r, d); if (Math.random() < 0.5) later(r, 800, () => { if (r.phase === 'draw' && r.order[r.turn] === d.id) drawShape(r, d); }); } }); }
+  if (ph === 'math') for (const b of bots) later(r, 5000 + Math.random() * 8000, () => { if (r.phase !== 'math' || r.mathAns[b.id] !== undefined) return; r.mathAns[b.id] = Math.random() < 0.5 ? r.mathQ.a : String(+r.mathQ.a + 1 + Math.floor(Math.random() * 4)); if (!r.mathWin && r.mathAns[b.id] === r.mathQ.a) { r.mathWin = b.id; b.score += 2; clearTimeout(r.timer); showMath(r); } else broadcast(r); });
   if (ph === 'quiz') for (const b of bots) later(r, 2000 + Math.random() * 9000, () => { if (r.phase !== 'quiz') return; const pool = r.settings.wcl === 'ar' ? r.qzQ.ar : r.qzQ.en; const isImp = r.imposter === b.id; r.qzAns[b.id] = Math.random() < (isImp ? 0.55 : 0.9) ? pool[Math.floor(Math.random() * pool.length)] : ''; if (live(r).every(x => r.qzAns[x.id] !== undefined)) { clearTimeout(r.timer); showQuiz(r); } else broadcast(r); });
   if (ph === 'copy') { const d = byId(r, r.copyBy); if (d && d.bot) later(r, 2500 + Math.random() * 5000, () => { if (r.phase === 'copy' && r.copyBy === d.id) { drawShape(r, d); later(r, 900, () => { if (r.phase === 'copy' && r.copyBy === d.id) drawShape(r, d); }); } }); }
   if (ph === 'discuss') { const imp0 = byId(r, r.imposter); for (const b of bots) { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) later(r, 5000 + Math.random() * 60000, () => { if (r.phase !== 'discuss') return; let text; const roll = Math.random(); const isImp = imp0 && b.id === imp0.id; const others = live(r).filter(x => x.id !== b.id);
