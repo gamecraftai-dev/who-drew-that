@@ -18,6 +18,7 @@ const engine = createEngine({
   key: u => A.key(u), exists: u => A.exists(u), reservedName: u => A.reservedName(u),
   setPic: (u, d, free) => A.setPic(u, d, free), grant: (u, o) => A.grant(u, o), buy: (u, i, free) => A.buy(u, i, free),
   setLoc: (u, c, ci) => A.setLoc(u, c, ci), setAdmOff: (u, off) => A.setAdmOff(u, off),
+  mkCode: r => A.mkCode(r), redeem: (u, c) => A.redeem(u, c),
   signup: o => A.signup(o), login: o => A.login(o), byToken: (u, t) => A.byToken(u, t), vipd: a => A.vipd(a),
   sha256: s => crypto.createHash('sha256').update(s).digest(),
   safeEq: (a, b) => { try { return crypto.timingSafeEqual(a, b); } catch { return false; } },

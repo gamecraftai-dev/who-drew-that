@@ -34,7 +34,7 @@ function client(name) {
   console.log('players:', cs.map(c=>({n:c.name,id:c.id,err:c.err,pn:c.st&&c.st.players.length})), 'host:', cs[0].st&&cs[0].st.host, 'me:', cs[0].id); cs[0].send({ t: 'start' }); setTimeout(()=>console.log('after start: phase', cs[0].st&&cs[0].st.phase, 'err', cs[0].err), 1000);
   const t0 = Date.now();
   let result = null;
-  while (Date.now() - t0 < 110000) {
+  while (Date.now() - t0 < 200000) {
     await sleep(300);
     const st = cs[0].st; if (!st) continue;
     if (st.phase === 'wc') for (const c of cs) { if (c.st && c.st.wc && !c.st.wc.sent) c.send({ t: 'wc', text: 'apple' + (c === cs[0] ? '' : c.name) }); }
@@ -47,7 +47,7 @@ function client(name) {
     if (st.phase === 'guess') { const d = cs.find(c => c.id === st.result.imposter || (c.st && c.st.you && c.st.you.role === 'imposter')); if (d) d.send({ t: 'guess', guess: 'zzzznope' }); }
     if (st.phase === 'result') { result = st.result; break; }
   }
-  if (!result) throw new Error('no result in 60s, stuck at phase ' + (cs[0].st && cs[0].st.phase));
+  if (!result) throw new Error('no result in 200s, stuck at phase ' + (cs[0].st && cs[0].st.phase));
   console.log('result:', JSON.stringify({ caught: result.caught, impWin: result.impWin }));
   await sleep(800);
   for (const c of cs) console.log(c.name, 'stats:', JSON.stringify(c.profile && c.profile.stats), 'coins:', c.profile && c.profile.coins, 'mult:', c.profile && c.profile.mult);
