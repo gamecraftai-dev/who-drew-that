@@ -38,6 +38,7 @@ async function authMail(ws, m) {
   }
   if (m.t === 'signup2v') {
     if (!A.ready()) return send(ws, { t: 'autherr', m: 'busy' });
+    const bs = A.banInfo(m.user || (pending.get(email) && pending.get(email).data && pending.get(email).data.user)); if (bs) return send(ws, { t: 'autherr', m: 'banned', until: bs.until, reason: bs.reason });
     const p = pending.get(email); if (!p || p.kind !== 'signup') return send(ws, { t: 'autherr', m: 'expired' });
     const pass = String(m.pass || ''); if (pass.length < 6 || pass.length > 64) return send(ws, { t: 'autherr', m: 'badpass' });
     const err = checkCode(email, m.code); if (err) return send(ws, { t: 'autherr', m: err });
@@ -83,6 +84,9 @@ const engine = createEngine({
   setLoc: (u, c, ci) => A.setLoc(u, c, ci),
   rename: (u, n) => A.rename(u, n), setAdmOff: (u, off) => A.setAdmOff(u, off),
   mkCode: r => A.mkCode(r), redeem: (u, c) => A.redeem(u, c),
+  ban: (a, u, until, reason) => A.ban(a, u, until, reason), unban: (a, u) => A.unban(a, u), banInfo: u => A.banInfo(u), banList: () => A.banList(),
+  addReport: (by, target, reason) => A.addReport(by, target, reason), reportList: () => A.reportList(), resolveReport: (id, st) => A.resolveReport(id, st), suggestUser: n => A.suggestUser(n),
+  noteCo: (a, b, room) => A.noteCo(a, b, room), coInfo: (a, b) => A.coInfo(a, b),
   tournAdd: (u, p, w) => A.tournAdd(u, p, w), tournBoard: w => A.tournBoard(w), tournFinalize: w => A.tournFinalize(w), tournChamp: () => A.tournChamp(),
   order: (u, g, i, id, free) => A.order(u, g, i, id, free), myOrders: u => A.myOrders(u), allOrders: () => A.allOrders(), setOrder: (id, st) => A.setOrder(id, st),
   byOrderUser: u => u ? A.acct(u) : null, clientsOf: u => [...wss.clients].filter(c => c.acct && A.key(c.acct.user) === u),

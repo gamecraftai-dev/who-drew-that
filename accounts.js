@@ -56,6 +56,7 @@ function setPassword(user, pass) {
   save(); return { acct: a, tok };
 }
 function login(o) {
+  const bi = banInfo(o.user); if (bi) return { err: 'banned', until: bi.until, reason: bi.reason };
   let a = db[key(o.user)]; if (!a && String(o.user || '').includes('@')) a = byEmail(o.user); if (!a) return { err: 'nouser' };
   const h = hash(String(o.pass || ''), a.salt); if (!crypto.timingSafeEqual(Buffer.from(h), Buffer.from(a.h))) return { err: 'badlogin' };
   const tok = crypto.randomBytes(24).toString('hex'); a.tokens = (a.tokens || []).slice(-24).concat(crypto.createHash('sha256').update(tok).digest('hex')); save(); return { acct: a, tok };
@@ -149,4 +150,44 @@ async function backup() {
     rq.write(JSON.stringify({ message: 'backup ' + path, content: Buffer.from(JSON.stringify(db)).toString('base64') })); rq.end();
   } catch (e) { console.error('backup', e.message); }
 }
-module.exports = { ready: () => loaded, backup, rename, RENAME_COST, tournAdd, tournBoard, tournFinalize, tournChamp, order, myOrders, pendingOrders, allOrders, setOrder, grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName, setLoc, setAdmOff, mkCode, redeem, byEmail, setPassword };
+const bans = () => db[':bans'] || (db[':bans'] = {});
+function ban(adminUser, target, until, reason) {
+  const a = db[key(target)]; if (!a) return { err: 'nouser' };
+  if (key(target) === ADMIN_NAME) return { err: 'selfban' };
+  bans()[key(target)] = { until: until > 0 ? until : 0, reason: String(reason || '').slice(0, 60), by: key(adminUser), at: Date.now() };
+  save(); return { ok: true };
+}
+function unban(adminUser, target) {
+  const k = key(target); if (!bans()[k]) return { err: 'noban' };
+  delete bans()[k]; save(); return { ok: true };
+}
+function banInfo(target) {
+  const b = bans()[key(target)]; if (!b) return null;
+  if (b.until > 0 && Date.now() > b.until) { delete bans()[key(target)]; save(); return null; }
+  return b;
+}
+function banList() { return Object.entries(bans()).map(([u, b]) => ({ user: u, until: b.until, reason: b.reason, by: b.by, at: b.at })); }
+const reports = () => db[':reports'] || (db[':reports'] = []);
+function addReport(reporter, target, reason) {
+  const t = db[key(target)]; if (!t) return { err: 'nouser' };
+  if (key(target) === key(reporter)) return { err: 'self' };
+  if (key(target) === ADMIN_NAME) return { err: 'selfban' };
+  const mine = reports().filter(r => r.by === key(reporter));
+  if (mine.length && Date.now() - mine[mine.length - 1].at < 60000) return { err: 'slow' };
+  reports().push({ id: 'RP' + Date.now().toString(36).toUpperCase(), by: key(reporter), target: key(target), reason: String(reason || '').slice(0, 80), at: Date.now(), status: 'open' });
+  save(); return { ok: true };
+}
+const coSeen = () => db[':co'] || (db[':co'] = {});
+function noteCo(a, b, room) { const k = a < b ? a + '|' + b : b + '|' + a; coSeen()[k] = { a, b, room, at: Date.now() }; const ks = Object.keys(coSeen()); if (ks.length > 2000) { ks.sort((x, y) => coSeen()[x].at - coSeen()[y].at).slice(0, 500).forEach(x => delete coSeen()[x]); } save(); }
+function coInfo(a, b) { const k = a < b ? a + '|' + b : b + '|' + a; return coSeen()[k] || null; }
+function reportList() { return reports().filter(r => r.status === 'open').slice(-50).reverse().map(r => { const c = coInfo(r.by, r.target); return { ...r, playedTogether: !!c, coRoom: c ? c.room : null, coAt: c ? c.at : null }; }); }
+function resolveReport(id, status) { const r = reports().find(x => x.id === id); if (!r) return { err: 'noorder' }; r.status = status === 'dismissed' ? 'dismissed' : 'actioned'; save(); return { ok: true }; }
+// find a close-username suggestion
+function suggestUser(name) {
+  const k = key(name); if (!k) return null;
+  const users = Object.keys(db).filter(x => !x.startsWith(':'));
+  if (users.includes(k)) return null;
+  const close = users.find(u => u.startsWith(k[0]) && Math.abs(u.length - k.length) <= 2) || users.find(u => u.includes(k.slice(0, 3)));
+  return close || null;
+}
+module.exports = { ready: () => loaded, backup, ban, unban, banInfo, banList, addReport, reportList, resolveReport, suggestUser, noteCo, coInfo, rename, RENAME_COST, tournAdd, tournBoard, tournFinalize, tournChamp, order, myOrders, pendingOrders, allOrders, setOrder, grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName, setLoc, setAdmOff, mkCode, redeem, byEmail, setPassword };

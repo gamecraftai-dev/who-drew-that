@@ -54,9 +54,10 @@ function setPhase(r, phase, secs) {
   broadcast(r); botsAct(r);
 }
 function view(r, p) {
-  const isImp = r.imposter === p.id, inGame = r.phase !== 'lobby' && r.subj;
+  const isImp = !p.spec && r.imposter === p.id, inGame = r.phase !== 'lobby' && r.subj;
   const you = { id: p.id, token: undefined, out: !!p.out };
-  if (inGame) {
+  if (p.spec) you.spec = true;
+  else if (inGame) {
     you.role = isImp ? 'imposter' : 'insider';
     you.cat = { en: r.subj[0], ar: r.subj[1] };
     if (isImp) { if (r.settings.hint) you.hint = { en: r.subj[4], ar: r.subj[5] }; }
@@ -64,6 +65,7 @@ function view(r, p) {
   }
   const o = { t: 'state', now: now(), code: r.code, phase: r.phase, ends: r.ends, host: r.hostId, settings: r.settings, round: r.round,
     players: r.players.map(x => ({ id: x.id, name: x.name, av: x.av, score: x.score, conn: x.conn, adm: H.isAdm(x.ak) && !x.admOff, vt: H.tierK(x.ak), pic: x.ak && H.picv(x.ak) ? x.ak + '.' + H.picv(x.ak) : (x.sk ? 'sk.' + x.sk : ''), bot: !!x.bot, voice: !!x.voice, ready: !!x.ready, voted: r.votes[x.id] !== undefined, out: !!x.out })),
+    specs: (r.specs || []).filter(x => x.conn).map(x => ({ id: x.id, name: x.name, av: x.av, adm: true })),
     you, turn: r.phase === 'draw' ? { i: r.turn, n: r.order.length, drawer: r.order[r.turn] } : undefined,
     hostLine: r.host, tied: r.tied, accused: r.accused, lobbyEnds: r.lobbyEnds || 0, pub: r.isPublic, tn: !!r.isTournament };
   if (r.phase === 'wc' || r.phase === 'wcr') { o.wc = { letter: r.wcLetter, sent: r.wcWords && r.wcWords[p.id] !== undefined }; if (r.phase === 'wcr') o.wcRes = r.wcRes; }
@@ -80,7 +82,7 @@ function view(r, p) {
   if (r.phase === 'result' && r.votesFinal) o.votesFinal = r.votesFinal;
   return o;
 }
-function broadcast(r) { for (const p of r.players) H.send(p, view(r, p)); }
+function broadcast(r) { for (const p of r.players) H.send(p, view(r, p)); for (const sp of (r.specs || [])) if (sp.conn) H.send(sp, view(r, sp)); }
 function startRound(r, keepSubj) {
   if (!keepSubj) {
   const isCustom = r.customWords && r.customWords.length >= 3;
@@ -189,14 +191,25 @@ function removePlayer(r, p) {
   if (r.hostId === p.id) r.hostId = humans(r)[0].id;
   broadcast(r); lobbyCheck(r);
 }
-const isAdm = u => !!u && H.adminUsers().toLowerCase().split(',').map(x => x.trim()).filter(Boolean).includes(H.key(u));
+const isAdm = u => !!u && H.adminUsers && H.adminUsers().toLowerCase().split(',').map(x => x.trim()).filter(Boolean).includes(H.key(u));
 function join(ws, r, name, av) {
   if (H.ready && !H.ready()) return H.sendws(ws, { t: 'autherr', m: 'busy' });
+  const bj = H.banInfo ? H.banInfo(name) : null; if (bj) return H.sendws(ws, { t: 'err', m: 'banned', until: bj.until, reason: bj.reason });
+  const admSpec = ws.acct && isAdm(ws.acct.user) && !ws.admOff && (r.phase !== 'lobby' || r.players.length >= (r.maxP || 6));
+  if (admSpec) {
+    r.specs = r.specs || [];
+    const nm2 = H.clean(name); if (!nm2 || !nm2.trim()) return H.sendws(ws, { t: 'err', m: 'name' });
+    const sp = { id: rid(), token: rid() + rid(), name: nm2.trim().slice(0, 14), av: (av | 0) % 12, ws, conn: true, score: 0, sk: ws.sk | 0, ak: ws.acct ? H.key(ws.acct.user) : '', admOff: !!ws.admOff, spec: true };
+    r.specs.push(sp); ws.ctx = { r, p: sp };
+    H.sendws(ws, { t: 'joined', token: sp.token, id: sp.id, code: r.code }); H.sendws(ws, view(r, sp)); H.sendws(ws, { t: 'strokes', s: r.strokes }); broadcast(r);
+    return;
+  }
   if (r.phase !== 'lobby') return H.sendws(ws, { t: 'err', m: 'started' });
   if (r.players.length >= (r.maxP || 6)) { const b = r.players.find(x => x.bot); if (b) r.players = r.players.filter(x => x !== b); else return H.sendws(ws, { t: 'err', m: 'full' }); }
   const nm = H.clean(name); if (!nm || !nm.trim()) return H.sendws(ws, { t: 'err', m: 'name' });
   const p = { id: rid(), token: rid() + rid(), name: nm.trim().slice(0, 14), av: (av | 0) % 12, ws, conn: true, score: 0, sk: ws.sk | 0, ak: ws.acct ? H.key(ws.acct.user) : '', admOff: !!ws.admOff };
   r.players.push(p); if (!r.hostId) r.hostId = p.id;
+  if (p.ak && H.noteCo) { r.players.forEach(o => { if (o !== p && o.ak) H.noteCo(p.ak, o.ak, r.code); }); }
   ws.ctx = { r, p }; H.sendws(ws, { t: 'joined', token: p.token, id: p.id, code: r.code }); broadcast(r); lobbyCheck(r);
 }
 function handle(ws, m) {
@@ -222,6 +235,17 @@ function handle(ws, m) {
     const res = H.grant(u, o); console.log('GIFT', H.key(ws.acct.user), 'to', H.key(u), JSON.stringify(o), !!res); return H.sendws(ws, { t: 'giftres', ok: !!res, user: u, res }); }
   if (m.t === 'redeem') { if (!ws.acct) return H.sendws(ws, { t: 'redeemres', ok: false, m: 'needlogin' }); const rk = H.key(ws.acct.user) + '|' + (ws.ip || ''); ws.admN = (ws.admN || []).filter(x => now() - x < 60000); if (ws.admN.length >= 6) return H.sendws(ws, { t: 'redeemres', ok: false, m: 'slow' }); ws.admN.push(now()); ws.admN.push(now()); const rr = H.redeem(ws.acct.user, m.code); if (rr.err) return H.sendws(ws, { t: 'redeemres', ok: false, m: rr.err }); H.sendws(ws, { t: 'redeemres', ok: true, r: rr.r }); H.sendws(ws, { t: 'profile', profile: { ...H.pub(ws.acct), admin: H.isAdm(ws.acct.user), adminpw: H.adminpw() } }); return; }
   if (m.t === 'mkcode') { const adm = H.isAdm(ws.acct && ws.acct.user); const pw = H.env.ADMIN_PASS || ''; const need = pw.length >= 6; const good = !need || (() => { try { const a = H.sha256(String(m.code || '')), b = H.sha256(pw); return H.safeEq(a, b); } catch { return false; } })(); if (!adm || !good) return H.sendws(ws, { t: 'mkcoderes', ok: false, m: 'denied' }); const c = H.mkCode({ coins: m.coins | 0, cards: m.cards | 0, vipDays: m.vipDays | 0, tier: m.tier | 0, skin: m.skin | 0 }); if (!c) return H.sendws(ws, { t: 'mkcoderes', ok: false, m: 'empty' }); console.log('MKCODE', H.key(ws.acct.user), c, JSON.stringify({ coins: m.coins | 0, cards: m.cards | 0, vipDays: m.vipDays | 0, skin: m.skin | 0 })); return H.sendws(ws, { t: 'mkcoderes', ok: true, code: c }); }
+  if (m.t === 'adminban') { const adm = H.isAdm(ws.acct && ws.acct.user); const pw = H.env.ADMIN_PASS || ''; const need = pw.length >= 6; const good = !need || (() => { try { const a = H.sha256(String(m.code || '')), b = H.sha256(pw); return H.safeEq(a, b); } catch { return false; } })(); if (!adm || !good) return H.sendws(ws, { t: 'banres', ok: false, m: 'denied' });
+    const u = String(m.user || '').slice(0, 20); const days = Math.max(0, Math.min(3650, m.days | 0)); const until = days > 0 ? Date.now() + days * 864e5 : 0;
+    const rr = H.ban(ws.acct.user, u, until, m.reason); if (rr.err === 'selfban') return H.sendws(ws, { t: 'banres', ok: false, m: 'selfban' }); if (rr.err) return H.sendws(ws, { t: 'banres', ok: false, m: rr.err });
+    console.log('BAN', H.key(ws.acct.user), 'banned', H.key(u), 'until', until, 'reason', m.reason); return H.sendws(ws, { t: 'banres', ok: true, user: u, until }); }
+  if (m.t === 'adminunban') { const adm = H.isAdm(ws.acct && ws.acct.user); const pw = H.env.ADMIN_PASS || ''; const need = pw.length >= 6; const good = !need || (() => { try { const a = H.sha256(String(m.code || '')), b = H.sha256(pw); return H.safeEq(a, b); } catch { return false; } })(); if (!adm || !good) return H.sendws(ws, { t: 'banres', ok: false, m: 'denied' });
+    const u = String(m.user || '').slice(0, 20); const rr = H.unban(ws.acct.user, u); if (rr.err) return H.sendws(ws, { t: 'banres', ok: false, m: rr.err }); console.log('UNBAN', H.key(ws.acct.user), 'unbanned', H.key(u)); return H.sendws(ws, { t: 'banres', ok: true, user: u }); }
+  if (m.t === 'adminbanlist') { const adm = H.isAdm(ws.acct && ws.acct.user); if (!adm) return H.sendws(ws, { t: 'banlistres', ok: false, m: 'denied' }); return H.sendws(ws, { t: 'banlistres', ok: true, list: H.banList() }); }
+  if (m.t === 'report') { if (!ws.acct) return H.sendws(ws, { t: 'reportres', ok: false, m: 'needlogin' }); const u = String(m.user || '').slice(0, 20); if (!H.exists(u)) { const sug = H.suggestUser(u); return H.sendws(ws, { t: 'reportres', ok: false, m: 'nouser', suggest: sug }); }
+    const rr = H.addReport(ws.acct.user, u, m.reason); if (rr.err) return H.sendws(ws, { t: 'reportres', ok: false, m: rr.err }); return H.sendws(ws, { t: 'reportres', ok: true }); }
+  if (m.t === 'adminreports') { const adm = H.isAdm(ws.acct && ws.acct.user); if (!adm) return H.sendws(ws, { t: 'reportsres', ok: false, m: 'denied' }); return H.sendws(ws, { t: 'reportsres', ok: true, list: H.reportList() }); }
+  if (m.t === 'adminresolve') { const adm = H.isAdm(ws.acct && ws.acct.user); const pw = H.env.ADMIN_PASS || ''; const need = pw.length >= 6; const good = !need || (() => { try { const a = H.sha256(String(m.code || '')), b = H.sha256(pw); return H.safeEq(a, b); } catch { return false; } })(); if (!adm || !good) return H.sendws(ws, { t: 'resolveres', ok: false, m: 'denied' }); const rr = H.resolveReport(String(m.id || ''), m.status); if (rr.err) return H.sendws(ws, { t: 'resolveres', ok: false, m: rr.err }); return H.sendws(ws, { t: 'resolveres', ok: true }); }
   if (m.t === 'rename') {
     if (!ws.acct) return H.sendws(ws, { t: 'renameres', ok: false, m: 'needlogin' });
     const rr = H.rename(ws.acct.user, String(m.name || '').slice(0, 20));
@@ -253,6 +277,7 @@ function handle(ws, m) {
   if (m.t === 'signup') return H.sendws(ws, { t: 'autherr', m: 'nosignup' });
   if (m.t === 'login' || m.t === 'resume') {
     const now0 = Date.now(); ws.authN = (ws.authN || []).filter(x => now0 - x < 60000); if (m.t !== 'resume' && ws.authN.length >= 8) return H.sendws(ws, { t: 'autherr', m: 'slow' });
+    const binf = H.banInfo ? H.banInfo(m.user) : null; if (binf) return H.sendws(ws, { t: 'autherr', m: 'banned', until: binf.until, reason: binf.reason });
     let o; if (m.t === 'resume') { const a = H.byToken(m.user, m.tok); o = a ? { acct: a, tok: m.tok } : { err: 'badlogin' }; } else o = m.t === 'signup' ? H.signup(m) : H.login(m);
     if (o.err) { if (m.t !== 'resume') ws.authN.push(now0); console.log('AUTH-FAIL', m.t, String(m.user || '').slice(0, 20), o.err); return H.sendws(ws, { t: 'autherr', m: o.err }); }
     console.log('AUTH-OK', m.t, H.key(o.acct.user));
@@ -263,14 +288,25 @@ function handle(ws, m) {
   if (m.t === 'quick') { let r = [...rooms.values()].find(x => x.isPublic && x.phase === 'lobby' && x.players.length < 6) || makeRoom(true); return join(ws, r, m.name, m.av); }
   if (m.t === 'tourn') { const active = tournActiveAt(now()); return H.sendws(ws, { t: 'tournres', active, week: tournWeek(), nextAt: active ? 0 : tournNextStart(), endsAt: active ? Math.ceil(now() / 3600e3) * 3600e3 : 0, board: H.tournBoard(tournWeek()), champ: H.tournChamp() }); }
   if (m.t === 'tournjoin') { if (!tournActiveAt(now())) return H.sendws(ws, { t: 'err', m: 'notactive' }); let r = [...rooms.values()].find(x => x.isTournament && x.phase === 'lobby' && x.players.length < (x.maxP || 6)); if (!r) { r = makeRoom(true); r.isTournament = true; } return join(ws, r, m.name, m.av); }
+  if (m.t === 'searchroom') { const q = String(m.q || '').trim().slice(0, 20); if (!q) return H.sendws(ws, { t: 'searchres', list: [] });
+    const ql = q.toLowerCase(); const out = [];
+    for (const r of rooms.values()) { if (out.length >= 12) break;
+      const exact = r.code === q;
+      if (!exact && !r.isPublic && !r.isListed) continue;
+      const host = r.players.find(x => x.id === r.hostId);
+      const names = r.players.map(x => (x.name || '').toLowerCase());
+      if (!exact && !(r.code.toLowerCase().includes(ql)) && !names.some(n => n.includes(ql))) continue;
+      out.push({ code: r.code, host: host ? host.name : '', n: r.players.length, max: r.maxP || 6, started: r.phase !== 'lobby', pub: !!(r.isPublic || r.isListed) }); }
+    return H.sendws(ws, { t: 'searchres', list: out }); }
   if (m.t === 'join') { const r = rooms.get(String(m.code)); if (!r) return H.sendws(ws, { t: 'err', m: 'noroom' }); return join(ws, r, m.name, m.av); }
   if (m.t === 'bots') { const c = ws.ctx; if (!c) return; const { r, p } = c; if (r.hostId !== p.id || r.phase !== 'lobby') return; const n = Math.max(4, Math.min(6, m.n | 0 || 4)); while (r.players.length < n) addBot(r); broadcast(r); return; }
   if (m.t === 'rejoin') {
-    for (const r of rooms.values()) { const p = r.players.find(x => x.token === m.token); if (p) { if (p.ws && p.ws !== ws) try { p.ws.ctx = null; p.ws.close(); } catch {} p.ws = ws; p.conn = true; ws.ctx = { r, p };
+    for (const r of rooms.values()) { let p = r.players.find(x => x.token === m.token) || (r.specs || []).find(x => x.token === m.token); if (p) { if (p.ws && p.ws !== ws) try { p.ws.ctx = null; p.ws.close(); } catch {} p.ws = ws; p.conn = true; ws.ctx = { r, p };
       H.sendws(ws, { t: 'joined', token: p.token, id: p.id, code: r.code }); H.sendws(ws, view(r, p)); H.sendws(ws, { t: 'strokes', s: r.strokes }); return; } }
     return H.sendws(ws, { t: 'err', m: 'norejoin' });
   }
   const c = ws.ctx; if (!c) return; const { r, p } = c;
+  if (p.spec && !['chat', 'leave', 'rejoin'].includes(m.t)) return;
   switch (m.t) {
     case 'settings': if (r.hostId !== p.id || r.phase !== 'lobby') return; const s = m.s || {};
       r.settings.drawSecs = Math.min(40, Math.max(MIN_DRAW, s.drawSecs | 0 || 20)); r.settings.discSecs = Math.min(300, Math.max(MIN_DISC, s.discSecs | 0 || 180));
@@ -295,6 +331,7 @@ function handle(ws, m) {
       for (const q of r.players) H.send(q, { t: 'chat', from: p.id, text: tx.trim().slice(0, 60), kind: m.kind === 'emoji' ? 'emoji' : 'msg' }); return; }
     case 'accuse': if (r.phase !== 'discuss' || !byId(r, m.target)) return; for (const q of r.players) H.send(q, { t: 'chat', from: p.id, accuse: m.target }); return;
     case 'ready': if (r.phase !== 'discuss') return; p.ready = true; if (live(r).every(x => x.ready)) startVote(r); else broadcast(r); return;
+    case 'drawdone': if (r.phase !== 'draw' || !r.order || r.order[r.turn] !== p.id) return; clearTimeout(r.timer); return nextTurn(r);
     case 'vote': if ((r.phase !== 'vote' && r.phase !== 'runoff') || p.out || !byId(r, m.target) || byId(r, m.target).out || m.target === p.id) return;
       if (r.phase === 'runoff' && !r.tied.includes(m.target)) return; r.votes[p.id] = m.target;
       if (live(r).every(x => r.votes[x.id] !== undefined)) tally(r, r.phase === 'runoff'); else broadcast(r); return;
@@ -303,7 +340,7 @@ function handle(ws, m) {
     case 'guess': if (r.phase !== 'guess' || r.imposter !== p.id) return; clearTimeout(r.timer); return finish(r, null, String(m.text || '').slice(0, 40));
     case 'voice': p.voice = !!m.on; return broadcast(r);
     case 'rtc': { const q = byId(r, m.to); if (q && q.ws && typeof m.data === 'object') H.send(q, { t: 'rtc', from: p.id, data: m.data }); return; }
-    case 'leave': ws.ctx = null; p.conn = false; if (r.phase === 'lobby') removePlayer(r, p); else broadcast(r); return;
+    case 'leave': ws.ctx = null; p.conn = false; if (p.spec) { r.specs = (r.specs || []).filter(x => x !== p); broadcast(r); return; } if (r.phase === 'lobby') removePlayer(r, p); else broadcast(r); return;
   }
 }
 const drawOK = (r, p) => (r.phase === 'draw' && r.order[r.turn] === p.id) || (r.phase === 'copy' && r.copyBy === p.id);
@@ -419,6 +456,7 @@ setInterval(() => { const open = [...rooms.values()].filter(x => x.isPublic && x
 function listPublic() { return [...rooms.values()].filter(x => (x.isPublic || x.isListed) && x.phase === 'lobby' && x.players.length < 6 && humans(x).length).map(x => ({ code: x.code, n: x.players.length, max: x.maxP || 6, ds: x.settings.drawSecs, host: (byId(x, x.hostId) || {}).name })); }
 
 function onClose(ws) { const c = ws.ctx; if (!c || c.p.ws !== ws) return; const { r, p } = c; p.conn = false;
+  if (p.spec) { r.specs = (r.specs || []).filter(x => x !== p); broadcast(r); return; }
   if (r.phase === 'lobby') return removePlayer(r, p);
   if (!humans(r).length) r.emptySince = now();
   if (r.hostId === p.id && humans(r)[0]) r.hostId = humans(r)[0].id;
