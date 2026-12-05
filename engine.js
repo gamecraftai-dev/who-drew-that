@@ -47,6 +47,9 @@ setInterval(() => {
 const byId = (r, id) => r.players.find(p => p.id === id);
 const live = r => r.players.filter(p => p.conn && !p.out);
 const humans = r => r.players.filter(p => p.conn && !p.bot);
+// Pinned rooms (hosting the Instinct keeper account) are never reaped: the keeper reconnects on its own schedule and must always find its room.
+const PIN_AK = (H.env && H.env.PIN_AK) || 'instinct';
+const isPinned = r => r.players.some(p => p.ak === PIN_AK) || (r.specs || []).some(p => p.ak === PIN_AK);
 const BOTNAMES = ['Sami','Layla','Yassin','Noor','Zaki','Hana','Omar','Rita'];
 function setPhase(r, phase, secs) {
   clearTimeout(r.timer); r.phase = phase; r.ends = secs ? now() + secs * 1000 : 0;
@@ -190,7 +193,7 @@ function removePlayer(r, p) {
   r.players = r.players.filter(x => x !== p);
   console.log('ROOM-DEL removePlayer', r.code, 'by', p && p.name, 'players-left', r.players.length, 'humans-left', humans(r).length);
   if (!r.players.length) { clearTimeout(r.timer); rooms.delete(r.code); return; }
-  if (!humans(r).length) { clearTimeout(r.timer); clearTimeout(r.lobbyT); rooms.delete(r.code); return; }
+  if (!humans(r).length && !isPinned(r)) { clearTimeout(r.timer); clearTimeout(r.lobbyT); rooms.delete(r.code); return; }
   if (r.hostId === p.id) r.hostId = humans(r)[0].id;
   broadcast(r); lobbyCheck(r);
 }
@@ -464,15 +467,16 @@ function onClose(ws) { const c = ws.ctx; if (!c || c.p.ws !== ws) return; const 
   if (r.phase === 'lobby') {
     if (humans(r).length) return removePlayer(r, p);
     // Last human dropped from a lobby: hold the room for a rejoin grace so a flaky connection can return with its token instead of losing the room (and its code).
+    if (isPinned(r)) { console.log('PIN-HOLD', r.code); return broadcast(r); }
     r.emptySince = now();
     console.log('GRACE-START', r.code);
     setTimeout(() => { try { console.log('GRACE-FIRE', r.code, 'exists', rooms.get(r.code) === r, 'phase', r.phase, 'humans', humans(r).length); if (rooms.get(r.code) === r && r.phase === 'lobby' && !humans(r).length) { r.players = []; rooms.delete(r.code); console.log('ROOM-DEL grace', r.code); } } catch (e) {} }, 90000);
     return broadcast(r);
   }
-  if (!humans(r).length) r.emptySince = now();
+  if (!humans(r).length && !isPinned(r)) r.emptySince = now();
   if (r.hostId === p.id && humans(r)[0]) r.hostId = humans(r)[0].id;
   broadcast(r); }
 
-  return { rooms, handle, makeRoom, listPublic, onClose, humans, now };
+  return { rooms, handle, makeRoom, listPublic, onClose, humans, isPinned, now };
 };
 });
