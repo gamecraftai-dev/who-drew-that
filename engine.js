@@ -196,6 +196,22 @@ function handle(ws, m) {
   if (m.t === 'admoff') { if (!ws.acct || !H.isAdm(ws.acct.user)) return; H.setAdmOff(ws.acct.user, !!m.off); ws.acct.admOff = !!m.off; ws.admOff = !!m.off; return; }
   if (m.t === 'setpic') { if (!ws.acct) return; const free = H.isAdm(ws.acct.user) && !ws.acct.admOff; const v = H.setPic(ws.acct.user, m.data, free); if (v === 'poor') return H.sendws(ws, { t: 'autherr', m: 'poork' }); if (!v) return H.sendws(ws, { t: 'autherr', m: 'badpic' }); H.sendws(ws, { t: 'picok', pv: v }); H.sendws(ws, { t: 'profile', profile: { ...H.pub(ws.acct), admin: H.isAdm(ws.acct.user), adminpw: H.adminpw() } }); if (ws.ctx) broadcast(ws.ctx.r); return; }
   if (m.t === 'buy') { if (!ws.acct) return H.sendws(ws, { t: 'buyres', ok: false, m: 'needlogin' }); const free = H.isAdm(ws.acct.user) && !ws.acct.admOff; const br = H.buy(ws.acct.user, String(m.item || ''), free); H.sendws(ws, { t: 'buyres', ...br }); if (br.ok) H.sendws(ws, { t: 'profile', profile: { ...H.pub(ws.acct), admin: H.isAdm(ws.acct.user), adminpw: H.adminpw() } }); return; }
+  if (m.t === 'order') {
+    if (!ws.acct) return H.sendws(ws, { t: 'orderres', ok: false, m: 'needlogin' });
+    const free = H.isAdm(ws.acct.user) && !ws.acct.admOff;
+    const r = H.order(ws.acct.user, String(m.game || ''), String(m.item || ''), String(m.gid || ''), free);
+    if (r.ok) { try { H.notifyOrder(r.order); } catch (e) { console.error('notify', e && e.message); } console.log('ORDER', r.order.id, r.order.user, r.order.game, r.order.amt); }
+    H.sendws(ws, { t: 'orderres', ok: !!r.ok, m: r.err || '', id: r.ok ? r.order.id : undefined, need: r.need, have: r.have });
+    if (r.ok) H.sendws(ws, { t: 'profile', profile: { ...H.pub(ws.acct), admin: H.isAdm(ws.acct.user), adminpw: H.adminpw() } });
+    return;
+  }
+  if (m.t === 'myorders') { if (!ws.acct) return; return H.sendws(ws, { t: 'myordersres', list: H.myOrders(ws.acct.user).map(o => ({ id: o.id, game: o.game, amt: o.amt, cur: o.cur, coins: o.coins, status: o.status, at: o.at, gid: o.gid })) }); }
+  if (m.t === 'admorders' || m.t === 'admorder') {
+    const adm = H.isAdm(ws.acct && ws.acct.user); const pw = H.env.ADMIN_PASS || ''; const good = pw.length < 6 || (() => { try { return H.safeEq(H.sha256(String(m.code || '')), H.sha256(pw)); } catch { return false; } })();
+    if (!adm || !good) return H.sendws(ws, { t: 'admordersres', ok: false, m: 'denied' });
+    if (m.t === 'admorder') { const r = H.setOrder(String(m.id || ''), String(m.st || '')); if (r.ok) console.log('ORDER-' + r.order.status.toUpperCase(), r.order.id, r.order.user); const pr = H.byOrderUser(r.order && r.order.user); if (r.ok && pr) for (const c of H.clientsOf(r.order.user)) H.sendws(c, { t: 'profile', profile: { ...H.pub(pr), admin: H.isAdm(r.order.user), adminpw: H.adminpw() } }); if (!r.ok) return H.sendws(ws, { t: 'admordersres', ok: false, m: r.err }); }
+    return H.sendws(ws, { t: 'admordersres', ok: true, list: H.allOrders() });
+  }
   if (m.t === 'signup' || m.t === 'login' || m.t === 'resume') {
     const now0 = Date.now(); ws.authN = (ws.authN || []).filter(x => now0 - x < 60000); if (m.t !== 'resume' && ws.authN.length >= 8) return H.sendws(ws, { t: 'autherr', m: 'slow' });
     let o; if (m.t === 'resume') { const a = H.byToken(m.user, m.tok); o = a ? { acct: a, tok: m.tok } : { err: 'badlogin' }; } else o = m.t === 'signup' ? H.signup(m) : H.login(m);

@@ -80,4 +80,31 @@ function lb() { const es = users().map(a => { const s = Object.assign(ST0(), a.s
     vip: es.filter(x => x.vt > 0).sort((a, b) => b.vt - a.vt || b.d - a.d).slice(0, 20).map(x => ({ u: x.u, av: x.av, pv: x.pv, vt: x.vt, d: x.d })) }; }
 function setLoc(user, country, city) { const a = db[key(user)]; if (!a) return false; a.country = String(country || '').slice(0, 30); a.city = String(city || '').slice(0, 30); save(); return true; }
 const pub = a => ({ vip: vipd(a) > 0, vipd: vipd(a), vipTier: tier(a), mult: mult(a), coins: a.coins || 0, cards: a.cards || 0, perks: a.perks || {}, stats: Object.assign(ST0(), a.stats), owns: a.owns || { f: [0], b: [0] }, pv: a.picv || '', ak: key(a.user), user: a.user, city: a.city, country: a.country, age: a.age, coin10k: a.coin10k || '', admOff: !!a.admOff, skins: a.skins || [] });
-module.exports = { grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName, setLoc, setAdmOff, mkCode, redeem, byEmail, setPassword };
+
+// ---- Redemption orders: PENDING requests only. Nothing is ever delivered automatically; the admin fulfils by hand. ----
+const CAT = require('./public/catalog.js');
+const orders = () => db[':orders'] || (db[':orders'] = []);
+function order(user, game, itemId, gameId, free) {
+  const a = db[key(user)]; if (!a) return { err: 'nouser' };
+  const g = CAT[String(game)]; if (!g) return { err: 'badgame' };
+  const it = g.rows.find(r => r.id === String(itemId)); if (!it) return { err: 'baditem' };
+  const gid = String(gameId || '').trim(); if (!new RegExp(g.idRe).test(gid)) return { err: 'badid' };
+  const mine = orders().filter(o => o.user === key(user));
+  if (mine.filter(o => o.status === 'pending').length >= 3) return { err: 'toomany' };
+  if (mine.length && Date.now() - mine[mine.length - 1].at < 60000) return { err: 'slow' };
+  if (!free && (a.coins || 0) < it.coins) return { err: 'poor', need: it.coins, have: a.coins || 0 };
+  if (!free) a.coins = (a.coins || 0) - it.coins;
+  const o = { id: 'R' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(2).toString('hex').toUpperCase(), user: key(user), name: a.user, game, item: it.id, amt: it.amt, cur: g.cur, coins: free ? 0 : it.coins, gid, status: 'pending', at: Date.now(), email: a.email || '' };
+  orders().push(o); save(); return { ok: true, order: o };
+}
+const myOrders = user => orders().filter(o => o.user === key(user)).slice(-20).reverse();
+const pendingOrders = () => orders().filter(o => o.status === 'pending');
+const allOrders = () => orders().slice(-100).reverse();
+function setOrder(id, st) {
+  const o = orders().find(x => x.id === String(id)); if (!o) return { err: 'nofound' }; if (o.status !== 'pending') return { err: 'done' };
+  if (st !== 'done' && st !== 'rejected') return { err: 'badstatus' };
+  o.status = st; o.doneAt = Date.now();
+  if (st === 'rejected' && o.coins) { const a = db[o.user]; if (a) a.coins = (a.coins || 0) + o.coins; }
+  save(); return { ok: true, order: o };
+}
+module.exports = { order, myOrders, pendingOrders, allOrders, setOrder, grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName, setLoc, setAdmOff, mkCode, redeem, byEmail, setPassword };

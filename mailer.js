@@ -19,5 +19,5 @@ function sendMail(to, subject, text) {
 const sendCode = (to, code, kind) => sendMail(to,
   kind === 'reset' ? 'Who Drew That? - password reset code' : 'Who Drew That? - your verification code',
   'Your code is: ' + code + '\n\nIt expires in 10 minutes. If you did not ask for this, ignore this email.\n\n- Who Drew That?');
-const sendRedemption = (line) => sendMail(FROM, 'Who Drew That? - new redemption request', line);
+const sendRedemption = (line) => sendMail(process.env.ADMIN_MAIL || 'badar.el.hassnawi@gmail.com', 'Who Drew That? - new redemption request', line);
 module.exports = { sendMail, sendCode, sendRedemption };
