@@ -218,6 +218,14 @@ function handle(ws, m) {
     const res = H.grant(u, o); console.log('GIFT', H.key(ws.acct.user), 'to', H.key(u), JSON.stringify(o), !!res); return H.sendws(ws, { t: 'giftres', ok: !!res, user: u, res }); }
   if (m.t === 'redeem') { if (!ws.acct) return H.sendws(ws, { t: 'redeemres', ok: false, m: 'needlogin' }); ws.admN = (ws.admN || []).filter(x => now() - x < 60000); if (ws.admN.length >= 6) return H.sendws(ws, { t: 'redeemres', ok: false, m: 'slow' }); ws.admN.push(now()); const rr = H.redeem(ws.acct.user, m.code); if (rr.err) return H.sendws(ws, { t: 'redeemres', ok: false, m: rr.err }); H.sendws(ws, { t: 'redeemres', ok: true, r: rr.r }); H.sendws(ws, { t: 'profile', profile: { ...H.pub(ws.acct), admin: H.isAdm(ws.acct.user), adminpw: H.adminpw() } }); return; }
   if (m.t === 'mkcode') { const adm = H.isAdm(ws.acct && ws.acct.user); const pw = H.env.ADMIN_PASS || ''; const need = pw.length >= 6; const good = !need || (() => { try { const a = H.sha256(String(m.code || '')), b = H.sha256(pw); return H.safeEq(a, b); } catch { return false; } })(); if (!adm || !good) return H.sendws(ws, { t: 'mkcoderes', ok: false, m: 'denied' }); const c = H.mkCode({ coins: m.coins | 0, cards: m.cards | 0, vipDays: m.vipDays | 0, tier: m.tier | 0, skin: m.skin | 0 }); if (!c) return H.sendws(ws, { t: 'mkcoderes', ok: false, m: 'empty' }); console.log('MKCODE', H.key(ws.acct.user), c, JSON.stringify({ coins: m.coins | 0, cards: m.cards | 0, vipDays: m.vipDays | 0, skin: m.skin | 0 })); return H.sendws(ws, { t: 'mkcoderes', ok: true, code: c }); }
+  if (m.t === 'rename') {
+    if (!ws.acct) return H.sendws(ws, { t: 'renameres', ok: false, m: 'needlogin' });
+    const rr = H.rename(ws.acct.user, String(m.name || '').slice(0, 20));
+    if (rr.ok) { console.log('RENAME', H.key(ws.acct.user), '->', rr.user); ws.acct = H.acct(H.key(rr.user)); }
+    H.sendws(ws, { t: 'renameres', ok: !!rr.ok, m: rr.err || '', user: rr.user, need: rr.need, have: rr.have });
+    if (rr.ok) H.sendws(ws, { t: 'profile', profile: { ...H.pub(ws.acct), admin: H.isAdm(ws.acct.user), adminpw: H.adminpw() } });
+    return;
+  }
   if (m.t === 'setloc') { if (!ws.acct) return H.sendws(ws, { t: 'autherr', m: 'needlogin' }); H.setLoc(ws.acct.user, m.country, m.city); return H.sendws(ws, { t: 'profile', profile: { ...H.pub(ws.acct), admin: H.isAdm(ws.acct.user), adminpw: H.adminpw() } }); }
   if (m.t === 'admoff') { if (!ws.acct || !H.isAdm(ws.acct.user)) return; H.setAdmOff(ws.acct.user, !!m.off); ws.acct.admOff = !!m.off; ws.admOff = !!m.off; return; }
   if (m.t === 'setpic') { if (!ws.acct) return; const free = H.isAdm(ws.acct.user) && !ws.acct.admOff; const v = H.setPic(ws.acct.user, m.data, free); if (v === 'poor') return H.sendws(ws, { t: 'autherr', m: 'poork' }); if (!v) return H.sendws(ws, { t: 'autherr', m: 'badpic' }); H.sendws(ws, { t: 'picok', pv: v }); H.sendws(ws, { t: 'profile', profile: { ...H.pub(ws.acct), admin: H.isAdm(ws.acct.user), adminpw: H.adminpw() } }); if (ws.ctx) broadcast(ws.ctx.r); return; }
@@ -241,7 +249,8 @@ function handle(ws, m) {
   if (m.t === 'signup' || m.t === 'login' || m.t === 'resume') {
     const now0 = Date.now(); ws.authN = (ws.authN || []).filter(x => now0 - x < 60000); if (m.t !== 'resume' && ws.authN.length >= 8) return H.sendws(ws, { t: 'autherr', m: 'slow' });
     let o; if (m.t === 'resume') { const a = H.byToken(m.user, m.tok); o = a ? { acct: a, tok: m.tok } : { err: 'badlogin' }; } else o = m.t === 'signup' ? H.signup(m) : H.login(m);
-    if (o.err) { if (m.t !== 'resume') ws.authN.push(now0); return H.sendws(ws, { t: 'autherr', m: o.err }); }
+    if (o.err) { if (m.t !== 'resume') ws.authN.push(now0); console.log('AUTH-FAIL', m.t, String(m.user || '').slice(0, 20), o.err); return H.sendws(ws, { t: 'autherr', m: o.err }); }
+    console.log('AUTH-OK', m.t, H.key(o.acct.user));
     ws.authN = []; ws.acct = o.acct; return H.sendws(ws, { t: 'authok', tok: o.tok, profile: { ...H.pub(o.acct), admin: H.isAdm(o.acct.user), adminpw: H.adminpw() } });
   }
   if (['create', 'quick', 'join'].includes(m.t)) { if (!ws.acct) return H.sendws(ws, { t: 'autherr', m: 'needlogin' }); m.name = ws.acct.user; ws.sk = Math.max(0, Math.min(26, m.sk | 0)); if (ws.sk > 20 && !(ws.acct && (H.vipd(ws.acct) > 0 || (ws.acct.skins || []).includes(ws.sk)))) ws.sk = 0; ws.admOff = !!m.admOff; }

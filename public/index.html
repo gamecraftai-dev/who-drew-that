@@ -119,7 +119,7 @@ document.addEventListener('click',e=>{if(e.target.closest('button'))sfx(e.target
 // net
 function connect(){const p=location.protocol==='https:'?'wss':'ws';ws=(OFFLINE&&window.OfflineWS)?new OfflineWS():new WebSocket(p+'://'+location.host);
 ws.onopen=()=>{connTries=0;const lu=OFFLINE?(localStorage.wdtLUser||''):(localStorage.wdtUser||''),lt=OFFLINE?(localStorage.wdtLTok||''):(localStorage.wdtAT||'');
- if(OFFLINE&&(!lu||!lt)){const gp=localStorage.wdtLP||(localStorage.wdtLP=Math.random().toString(36).slice(2,10)+'x');const gu=localStorage.wdtLUser||(localStorage.wdtLUser='Player'+Math.floor(1000+Math.random()*9000));send({t:'signup',user:gu,pass:gp,city:'',country:'',age:18,av:S.av||0});}
+ if(OFFLINE&&(!lu||!lt)){authMode='oguest';}
  else if(lu&&lt)send({t:'resume',user:lu,tok:lt});
  const tk=sessionStorage.wdtTok||localStorage.wdtTok;if(tk&&(st||wantRejoin))send({t:'rejoin',token:tk});if(pendingMsg){send(pendingMsg);pendingMsg=null}render()};
 ws.onmessage=e=>{lastRx=Date.now();onMsg(JSON.parse(e.data))};
@@ -144,6 +144,12 @@ function renderAuth(){const su=authMode==='signup';
   <div class="c" id="aerr" style="color:#ff6b81">${authErr}</div><button class="p" id="ago">${rs?at('reset'):at('go')}</button><button id="abk2">${t('back')}</button></div>`;
   document.getElementById('abk2').onclick=()=>{authMode='login';authErr='';renderAuth()};
   document.getElementById('ago').onclick=()=>{const g=i=>document.getElementById(i).value;const code=g('ac6').trim(),pass=g('ap');const ee=document.getElementById('aerr');if(pass!==g('ap2')){ee.textContent=at('mismatch');return}if(!ws||ws.readyState!==1)ee.textContent='⏳ '+t('conn');authErr='';send(rs?{t:'reset2',email:pendEmail,code,pass}:{t:'signup2v',email:pendEmail,code,pass})};
+  return}
+ if(authMode==='oguest'){
+  const sugg='Player'+Math.floor(1000+Math.random()*9000);
+  app.innerHTML=`${head()}<div class="card col grow"><h2>${S.lang==='ar'?'🤖 لعب بدون نت':'🤖 Offline vs bots'}</h2><div class="dim">${S.lang==='ar'?'اختر اسمك للعب ضد الروبوتات. لا يحتاج حساب ولا إنترنت.':'Pick a display name to play vs bots. No account or internet needed.'}</div><input id="ogn" maxlength="16" value="${sugg}"><div class="c" id="aerr" style="color:#ff6b81">${authErr}</div><button class="p" id="ogo">${S.lang==='ar'?'العب':'Play'}</button><button id="abk2">${t('back')}</button></div>`;
+  document.getElementById('abk2').onclick=()=>{localStorage.wdtOffline='';location.reload()};
+  document.getElementById('ogo').onclick=()=>{const nv=document.getElementById('ogn').value.trim();if(nv.length<3){document.getElementById('aerr').textContent=at('baduser');return}localStorage.wdtLP=localStorage.wdtLP||Math.random().toString(36).slice(2,10)+'x';localStorage.wdtLUser=nv;send({t:'signup',user:nv,pass:localStorage.wdtLP,city:'',country:'',age:18,av:S.av||0})};
   return}
  if(authMode==='forgot'){
   app.innerHTML=`${head()}<div class="card col grow"><h2>${at('forgot')}</h2><div class="c dim">${ws&&ws.readyState===1?'':'⏳ '+t('conn')}</div><div class="dim">${at('noemail')==='No account with that email'?'':''}</div><input id="ae" type="email" autocomplete="email" placeholder="${at('email')}"><div class="c" id="aerr" style="color:#ff6b81">${authErr}</div><button class="p" id="ago">${at('sendcode')}</button><button id="abk2">${t('back')}</button></div>`;
@@ -176,6 +182,7 @@ function onMsg(m){
  if(m.t==='profile'){AUTH=m.profile;return render()}
  if(m.t==='tournres'){TINFO=m;renderTn();return}
  if(typeof rdMsg==='function'&&rdMsg(m))return;
+ if(m.t==='renameres'){if(m.ok){S.name=m.user;save();toast('✅ '+m.user)}else toast(m.m==='poor'?'🪙 '+(AT[S.lang]&&AT[S.lang].poork?at2('poork'):'Need '+(m.need||'1M')+' coins'):(at(m.m)||m.m));return render()}
  if(m.t==='buyres'){toast(m.ok?'🪙 ✅':(m.m==='poor'?'🪙 '+at2('poork'):(m.m==='needlogin'?(localStorage.wdtAT?'⏳ '+t('conn'):at('needlogin')):(m.m||'—'))));return}
  if(m.t==='needcode'){pendEmail=m.email;authMode=m.kind==='reset'?'reset':'verify';authErr='';return render()}
  if(m.t==='authok'){AUTH=m.profile;MYPIC=m.profile.pv?m.profile.ak+'.'+m.profile.pv:'';S.name=m.profile.user;if(m.profile.admin)S.admOff=!!m.profile.admOff;localStorage.wdtAcct=1;if(OFFLINE){localStorage.wdtLUser=m.profile.user;localStorage.wdtLTok=m.tok}else{localStorage.wdtAT=m.tok;localStorage.wdtUser=m.profile.user}save();authErr='';return render()}
@@ -215,7 +222,7 @@ function renderTn(){const el=document.getElementById('tncard');if(!el||!TINFO)re
  else{el.innerHTML=`<div class="card col"><div class="row" style="justify-content:space-between"><b>${svgIcon('trophy')} ${tn2('next')}</b><span class="dim">${m.nextAt?fmtLeft(m.nextAt-Date.now()):''}</span></div><div class="dim">${tn2('sun')}${m.champ?' · '+tn2('champ')+': <b>'+esc(m.champ)+'</b>':''}</div>${top?`<div class="dim">${tn2('top')}:</div>`+top:''}</div>`}}
 function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  app.innerHTML=`${head()}<div class="card col"><div style="display:flex;justify-content:center">${avatar(S.av,S.frame,64,MYPIC||(S.skin?'sk.'+S.skin:''))}</div><button id="pic" style="width:auto;margin:auto;padding:6px 14px">${at2('photo')} · 🪙10000</button><input id="pf" type="file" accept="image/*" hidden><div class="c dim">${ws&&ws.readyState===1?'':'⏳ '+t('conn')}</div><div class="c dim" id="onl"></div>
- <input id="nm" maxlength="14" placeholder="${t('name')}" value="${esc(S.name)}">
+ ${AUTH?`<div class="row" style="gap:6px"><input id="nm" maxlength="16" value="${esc(AUTH.user)}" readonly style="opacity:.85;flex:1"><button id="rn" style="width:auto;white-space:nowrap;font-size:12px">✏️ 🪙1M</button></div>`:`<input id="nm" maxlength="14" placeholder="${t('name')}" value="${esc(S.name)}">`}
  <div class="pl" id="avs" style="justify-content:center">${AVC.map((c,i)=>`<span data-i="${i}" style="opacity:${i===S.av?1:.45}">${avatar(i,i===S.av?S.frame:0,34)}</span>`).join('')}</div></div>
  <button class="p fc" id="quick"><span class="fi">${svgIcon('bolt')}</span><span class="ft">${t('quick')}<span class="fd">${at2('quickd')}</span></span></button>
  <button class="fc" id="create"><span class="fi">${svgIcon('lock')}</span><span class="ft">${t('create')}<span class="fd">${at2('created')}</span></span></button>
@@ -231,7 +238,7 @@ function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  <div id="vover" style="display:none;position:fixed;inset:0;background:#000d;z-index:60;padding:20px"><div class="col" style="height:100%;gap:10px"><video id="vhow" src="/assets/howto.mp4" controls playsinline style="width:100%;border-radius:14px;background:#000"></video><button class="p" id="vclose">${t('back')}</button></div></div>
  ${AUTH&&AUTH.admin?`<button id="adm" style="background:${S.admOff?'var(--card2)':'linear-gradient(135deg,#3a2f12,#1b1608)'};color:#ffd45a">${svgIcon('crown')} Admin mode: ${S.admOff?'OFF':'ON'}</button>`:''}
  <div class="dim c">${t('daily')}: ${t('dailyt')} ${S.dayWin===dk?'✅':''}</div>`;
- const nm=()=>{S.name=document.getElementById('nm').value.trim();save();return S.name};
+ const nm=()=>{if(AUTH){S.name=AUTH.user;save();return S.name}S.name=document.getElementById('nm').value.trim();save();return S.name};
  fetch('/online').then(r=>r.json()).then(j=>{const e=document.getElementById('onl');if(e)e.textContent='🟢 '+j.n+' '+(at2('online')||'online')}).catch(()=>{});
  pollTourn();renderTn();
  document.getElementById('pic').onclick=()=>document.getElementById('pf').click();
@@ -242,6 +249,7 @@ function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  document.getElementById('create').onclick=()=>{const n=need();if(n)send({t:'create',name:n,av:S.av})};
  document.getElementById('pub').onclick=()=>{screen='pubset';render()};
  document.getElementById('off').onclick=()=>{localStorage.wdtOffline=OFFLINE?'':'1';location.reload()};
+ const rnb=document.getElementById('rn');if(rnb)rnb.onclick=()=>{const nv=prompt((S.lang==='ar'?'اسم جديد (يغيّر اسم حسابك) — التكلفة 1,000,000 عملة:':'New name (changes your account username) - cost: 1,000,000 coins:'),AUTH.user);if(nv&&nv.trim()&&nv.trim()!==AUTH.user)send({t:'rename',name:nv.trim()})};
  document.querySelectorAll('[data-jc]').forEach(b=>b.onclick=()=>{if(need())send({t:'join',code:b.dataset.jc,name:S.name,av:S.av})});
  document.getElementById('join').onclick=()=>{const n=need();if(n)send({t:'join',code:document.getElementById('cd').value.trim(),name:n,av:S.av})};
  document.getElementById('vip').onclick=()=>{screen='vip';render()};document.getElementById('bg').onclick=()=>{nm();screen='settings';render()};document.getElementById('bs').onclick=()=>{nm();screen='shop';render()};document.getElementById('bt').onclick=()=>{nm();screen='stats';render()};

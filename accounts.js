@@ -97,6 +97,22 @@ function order(user, game, itemId, gameId, free) {
   const o = { id: 'R' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(2).toString('hex').toUpperCase(), user: key(user), name: a.user, game, item: it.id, amt: it.amt, cur: g.cur, coins: free ? 0 : it.coins, gid, status: 'pending', at: Date.now(), email: a.email || '' };
   orders().push(o); save(); return { ok: true, order: o };
 }
+
+const RENAME_COST = 1000000;
+function rename(user, newName) {
+  const k = key(user), a = db[k]; if (!a) return { err: 'nouser' };
+  const u = String(newName || '').trim();
+  if (u.length < 3 || u.length > 16 || !/^[\p{L}\p{N}_. -]+$/u.test(u)) return { err: 'baduser' };
+  if (reservedName(u)) return { err: 'reserved' };
+  const nk = key(u); if (nk !== k && db[nk]) return { err: 'taken' };
+  if ((a.coins || 0) < RENAME_COST) return { err: 'poor', need: RENAME_COST, have: a.coins || 0 };
+  a.coins -= RENAME_COST;
+  if (nk !== k) { a.user = u; db[nk] = a; delete db[k];
+    for (const o of orders()) if (o.user === k) { o.user = nk; o.name = u; }
+    const t = tdb(); if (t.board && t.board[k] !== undefined) { t.board[nk] = t.board[k]; delete t.board[k]; }
+  } else a.user = u;
+  save(); return { ok: true, user: u, coins: a.coins };
+}
 const myOrders = user => orders().filter(o => o.user === key(user)).slice(-20).reverse();
 const pendingOrders = () => orders().filter(o => o.status === 'pending');
 const allOrders = () => orders().slice(-100).reverse();
@@ -115,4 +131,4 @@ function tournBoard(week) { const t = tdb(); if (t.week !== week) return []; ret
 function tournFinalize(week) { const t = tdb(); if (t.week !== week || t.done) return null; t.done = true; const top = tournBoard(week).slice(0, 3); top.forEach((x, i) => { const a2 = db[key(x.u)]; if (a2) a2.coins = (a2.coins || 0) + TOURN_PRIZES[i]; }); t.champ = top.length ? top[0].u : ''; save(); return top; }
 function tournChamp() { return tdb().champ || ''; }
 
-module.exports = { tournAdd, tournBoard, tournFinalize, tournChamp, order, myOrders, pendingOrders, allOrders, setOrder, grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName, setLoc, setAdmOff, mkCode, redeem, byEmail, setPassword };
+module.exports = { rename, RENAME_COST, tournAdd, tournBoard, tournFinalize, tournChamp, order, myOrders, pendingOrders, allOrders, setOrder, grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName, setLoc, setAdmOff, mkCode, redeem, byEmail, setPassword };
