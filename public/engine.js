@@ -224,7 +224,7 @@ function handle(ws, m) {
   if (m.t === 'buy') { if (!ws.acct) return H.sendws(ws, { t: 'buyres', ok: false, m: 'needlogin' }); const free = H.isAdm(ws.acct.user) && !ws.acct.admOff; const br = H.buy(ws.acct.user, String(m.item || ''), free); H.sendws(ws, { t: 'buyres', ...br }); if (br.ok) H.sendws(ws, { t: 'profile', profile: { ...H.pub(ws.acct), admin: H.isAdm(ws.acct.user), adminpw: H.adminpw() } }); return; }
   if (m.t === 'order') {
     if (!ws.acct) return H.sendws(ws, { t: 'orderres', ok: false, m: 'needlogin' });
-    const free = H.isAdm(ws.acct.user) && !ws.acct.admOff;
+    const free = false; // redemptions ALWAYS charge coins (real-world manual fulfilment); admins included
     const r = H.order(ws.acct.user, String(m.game || ''), String(m.item || ''), String(m.gid || ''), free);
     if (r.ok) { try { H.notifyOrder(r.order); } catch (e) { console.error('notify', e && e.message); } console.log('ORDER', r.order.id, r.order.user, r.order.game, r.order.amt); }
     H.sendws(ws, { t: 'orderres', ok: !!r.ok, m: r.err || '', id: r.ok ? r.order.id : undefined, need: r.need, have: r.have });

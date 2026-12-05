@@ -50,7 +50,7 @@ button.p{box-shadow:0 5px 0 #4b1a8f,0 8px 18px #7c3aed55,inset 0 1px 0 #fff5}but
 .card{backdrop-filter:blur(6px);box-shadow:0 10px 30px #0008,inset 0 1px 0 #fff1}
 input[type=range]{accent-color:#a855f7}
 select{background:#110c20;color:#eee;border:1px solid #3a2a66;border-radius:12px;padding:12px;font-size:16px;width:100%}
-.rdtabs{display:flex;gap:6px;overflow:auto}.rdtab{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:12px;background:var(--card2);border:2px solid transparent;color:var(--txt);font-weight:700;white-space:nowrap}.rdtab img{width:22px;height:22px;border-radius:6px}.rdtab.on{border-color:var(--acc2);background:#30205c}
+.rdtabs{display:flex;gap:6px;overflow:auto;flex:none}.rdtab{display:flex;align-items:center;justify-content:center;flex:1;gap:5px;padding:8px 4px;font-size:12px;border-radius:12px;background:var(--card2);border:2px solid transparent;color:var(--txt);font-weight:700;white-space:nowrap}.rdtab img{width:22px;height:22px;border-radius:6px}.rdtab.on{border-color:var(--acc2);background:#30205c}
 .rdrow{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,#241946,#1a1230);border:1px solid #3a2a66;border-radius:14px;padding:10px}.rdlogo{width:46px;height:46px;border-radius:12px;box-shadow:0 2px 8px #0008}.rdinfo{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.rdinfo span{color:var(--acc2);font-weight:800}.rdbar{height:5px;background:#0006;border-radius:3px;overflow:hidden}.rdbar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2))}
 .rdbuy{display:flex;flex-direction:column;align-items:center;min-width:92px;padding:8px 10px;border-radius:12px;background:#2d2350;color:#9a8fc0;font-weight:800;border:0}.rdbuy small{font-size:10px;font-weight:600}.rdbuy.on{background:linear-gradient(180deg,#ffd23f,#ff9f1c);color:#2a1700}
 .rdmine{display:flex;justify-content:space-between;gap:8px;background:var(--card2);border-radius:10px;padding:8px 10px;font-size:13px}.st-pending{color:#ffd23f}.st-done{color:#3ddc84}.st-rejected{color:#ff7a8a}
@@ -172,7 +172,7 @@ function onMsg(m){
  if(m.t==='profile'){AUTH=m.profile;return render()}
  if(m.t==='tournres'){TINFO=m;renderTn();return}
  if(typeof rdMsg==='function'&&rdMsg(m))return;
- if(m.t==='buyres'){toast(m.ok?'🪙 ✅':(m.m==='poor'?'🪙 '+at2('poork'):(m.m||'—')));return}
+ if(m.t==='buyres'){toast(m.ok?'🪙 ✅':(m.m==='poor'?'🪙 '+at2('poork'):(m.m==='needlogin'?(localStorage.wdtAT?'⏳ '+t('conn'):at('needlogin')):(m.m||'—'))));return}
  if(m.t==='needcode'){pendEmail=m.email;authMode=m.kind==='reset'?'reset':'verify';authErr='';return render()}
  if(m.t==='authok'){AUTH=m.profile;MYPIC=m.profile.pv?m.profile.ak+'.'+m.profile.pv:'';S.name=m.profile.user;if(m.profile.admin)S.admOff=!!m.profile.admOff;localStorage.wdtAcct=1;localStorage.wdtAT=m.tok;localStorage.wdtUser=m.profile.user;save();authErr='';return render()}
  if(m.t==='autherr'){if(m.m==='badlogin'&&localStorage.wdtAT&&!AUTH){delete localStorage.wdtAT}const ae=document.getElementById('aerr');const mm=(AT[S.lang]&&AT[S.lang][m.m])||AT.en[m.m]?at(m.m):at2(m.m);if(ae){ae.textContent=mm;return}authErr=mm;toast(mm);return render()}
@@ -308,8 +308,8 @@ function renderShop(){const owns=AUTH&&AUTH.owns?AUTH.owns:{f:[0],b:[0]};const P
  <div class="dim">${t('credit')}</div></div><button id="bk" class="p">${t('back')}</button>`;
  document.getElementById('bk').onclick=()=>{screen='home';render()};const _ro=document.getElementById('rdo');if(_ro)_ro.onclick=openRedeem;
  app.querySelectorAll('[data-sk]').forEach(e=>e.onclick=()=>{const n=+e.dataset.sk;if(n>20&&!(AUTH&&(AUTH.vip||(AUTH.skins||[]).includes(n)))){toast('👑 '+at2('viponly'));return}S.skin=n;save();renderShop()});
- app.querySelectorAll('[data-f]').forEach(e=>e.onclick=()=>{if(e.dataset.own!=='1'){send({t:'buy',item:'f'+e.dataset.f});return}S.frame=+e.dataset.f;save();renderShop()});
- app.querySelectorAll('[data-b]').forEach(e=>e.onclick=()=>{if(e.dataset.own!=='1'){send({t:'buy',item:'b'+e.dataset.b});return}S.brush=+e.dataset.b;save();renderShop()})
+ app.querySelectorAll('[data-f]').forEach(e=>e.onclick=()=>{if(e.dataset.own!=='1'){if(!AUTH)return toast(localStorage.wdtAT?'⏳ '+t('conn'):at('needlogin'));send({t:'buy',item:'f'+e.dataset.f});return}S.frame=+e.dataset.f;save();renderShop()});
+ app.querySelectorAll('[data-b]').forEach(e=>e.onclick=()=>{if(e.dataset.own!=='1'){if(!AUTH)return toast(localStorage.wdtAT?'⏳ '+t('conn'):at('needlogin'));send({t:'buy',item:'b'+e.dataset.b});return}S.brush=+e.dataset.b;save();renderShop()})
  document.getElementById('bk').onclick=()=>{screen=st?'game':'home';render()};adminBind()}
 const ACH=[['first',{en:'First game',ar:'أول لعبة'}],['bluff',{en:'Best bluff: won as Imposter',ar:'أفضل خداع: فزت كمحتال'}],['detective',{en:'Detective: won as Insider',ar:'محقق: فزت كمطلع'}]];
 let lbTab='points';

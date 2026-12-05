@@ -8,7 +8,7 @@ const fmtN=n=>Number(n).toLocaleString('en-US');
 function openRedeem(){screen='redeem';render();send({t:'myorders'})}
 function renderRedeem(){
   const coins=AUTH?AUTH.coins||0:0,g=CATALOG[rdTab];
-  const rows=g.rows.map(r=>{const can=coins>=r.coins||(AUTH&&AUTH.admin&&!S.admOff);const pct=Math.min(100,Math.round(coins/r.coins*100));
+  const rows=g.rows.map(r=>{const can=coins>=r.coins;const pct=Math.min(100,Math.round(coins/r.coins*100));
     return `<div class="rdrow"><img src="${RGAMES[rdTab].logo}" alt="" class="rdlogo"><div class="rdinfo"><b>${esc(g.name)}</b><span>${fmtN(r.amt)} ${esc(g.cur)}</span><div class="rdbar"><i style="width:${pct}%"></i></div></div><button class="rdbuy ${can?'on':''}" data-it="${r.id}">🪙 ${fmtN(r.coins)}<small>${can?rdt('buy'):rdt('need')+' '+fmtN(r.coins-coins)}</small></button></div>`}).join('');
   const mine=(rdOrders||[]).map(o=>`<div class="rdmine"><span>${esc(CATALOG[o.game]?CATALOG[o.game].name:o.game)} · ${fmtN(o.amt)} ${esc(o.cur)}</span><b class="st-${o.status}">${rdt(o.status)}</b></div>`).join('')||`<div class="dim">${rdt('none')}</div>`;
   const adm=(AUTH&&AUTH.admin)?`<div class="card col" style="border:1px solid #ffd45a66"><b>${rdt('adm')}</b>${rdAdm?(rdAdm.filter(o=>o.status==='pending').map(o=>`<div class="rdmine col"><span><b>${esc(o.name)}</b> · ${esc(o.game)} ${fmtN(o.amt)} ${esc(o.cur)} · ID <code>${esc(o.gid)}</code></span><div class="row"><button class="p" data-od="${o.id}">${rdt('markdone')}</button><button data-or="${o.id}">${rdt('reject')}</button></div></div>`).join('')||`<div class="dim">${rdt('admnone')}</div>`):'<div class="dim">…</div>'}</div>`:'';
@@ -17,7 +17,7 @@ function renderRedeem(){
   <div class="col" style="gap:8px">${rows}</div><h2>${rdt('mine')}</h2><div class="col" style="gap:6px">${mine}</div>${adm}<div class="dim" style="font-size:11px">${rdt('note')}</div></div><button id="bk" class="p">${rdt('back')}</button>`;
   document.getElementById('bk').onclick=()=>{screen='shop';render()};
   app.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>{rdTab=e.dataset.tab;renderRedeem()});
-  app.querySelectorAll('.rdbuy').forEach(e=>e.onclick=()=>{const it=g.rows.find(r=>r.id===e.dataset.it);if(!AUTH)return toast(rdt('needlogin'));if(!(coins>=it.coins||(AUTH.admin&&!S.admOff)))return toast('🪙 '+rdt('poor'));rdModal={game:rdTab,it};showRdModal()});
+  app.querySelectorAll('.rdbuy').forEach(e=>e.onclick=()=>{const it=g.rows.find(r=>r.id===e.dataset.it);if(!AUTH){if(localStorage.wdtAT)return toast('⏳ '+t('conn'));return toast(rdt('needlogin'))}if(!(coins>=it.coins))return toast('🪙 '+rdt('poor'));rdModal={game:rdTab,it};showRdModal()});
   app.querySelectorAll('[data-od]').forEach(e=>e.onclick=()=>send({t:'admorder',id:e.dataset.od,st:'done',code:''}));
   app.querySelectorAll('[data-or]').forEach(e=>e.onclick=()=>send({t:'admorder',id:e.dataset.or,st:'rejected',code:''}));
   if(AUTH&&AUTH.admin&&rdAdm===null)send({t:'admorders',code:''});
