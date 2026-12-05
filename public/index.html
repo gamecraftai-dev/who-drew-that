@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#0b0714"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml"><title>Who Drew That?</title>
+<meta name="theme-color" content="#0b0714"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="/icon.png" type="image/png"><title>Who Drew That?</title>
 <style>
 :root{--bg:#0b0714;--card:#1a1230;--card2:#241946;--acc:#b44cff;--acc2:#ffd23f;--red:#ff3b5c;--txt:#f1ebff;--dim:#9a8fc0}
 @font-face{font-family:'Cairo';src:url('/assets/fonts/Cairo.ttf') format('truetype');font-weight:200 1000;font-display:swap}
@@ -163,7 +163,7 @@ function phaseEnter(prev,m){
 function unlock(k){if(!S.ach[k]){S.ach[k]=1;save()}}
 function render(){dir();try{musicFor(st?st.phase:'menu')}catch(e){}if(!st&&VC.on){VC.on=false;Object.values(VC.pcs).forEach(p=>p.close());VC.pcs={};Object.values(VC.audio).forEach(a=>a.remove());VC.audio={};try{VC.stream.getTracks().forEach(t=>t.stop())}catch(e){}}setTimeout(vcBtn,0);if(!AUTH)return renderAuth();if(screen==='game'&&st){return renderGame()}
  if(screen==='vip')return renderVip();if(screen==='pubset')return renderPubSet();if(screen==='settings')return renderSettings();if(screen==='shop')return renderShop();if(screen==='stats')return renderStats();if(screen==='lb')return renderLb();renderHome()}
-function head(){return `<h1>${t('title')} <span>${t('title2')}</span></h1>`}
+function head(){return `<img src="/icon.png" alt="" style="width:72px;height:72px;border-radius:18px;margin:2px auto 4px;display:block;box-shadow:0 4px 14px #0008"><h1>${t('title')} <span>${t('title2')}</span></h1>`}
 function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  app.innerHTML=`${head()}<div class="card col"><div style="display:flex;justify-content:center">${avatar(S.av,S.frame,64,MYPIC||(S.skin?'sk.'+S.skin:''))}</div><button id="pic" style="width:auto;margin:auto;padding:6px 14px">${at2('photo')} · 🪙10000</button><input id="pf" type="file" accept="image/*" hidden><div class="c dim">${ws&&ws.readyState===1?'':'⏳ '+t('conn')}</div><div class="c dim" id="onl"></div>
  <input id="nm" maxlength="14" placeholder="${t('name')}" value="${esc(S.name)}">
