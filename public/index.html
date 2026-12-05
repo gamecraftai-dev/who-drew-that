@@ -121,6 +121,7 @@ function onMsg(m){
  if(m.t==='giftres'){if(m.ok){giftMsg=at2('gok')+' '+m.user+(m.res&&m.res.vipd?' ('+m.res.vipd+' '+at2('gdays')+' VIP)':'');giftStep=1;giftU=''}else giftMsg=m.m==='nouser'?at2('gnone'):(m.m==='empty'?at2('gempty'):(m.m||'Failed'));return render()}
  if(m.t==='rtc')return vcMsg(m);
  if(m.t==='picok'){AUTH.pv=m.pv;MYPIC=AUTH.ak+'.'+m.pv;toast('OK');return render()}
+ if(m.t==='giftcode'){AUTH.coin10k=m.code;toast('🎁 '+m.code);return render()}
  if(m.t==='profile'){AUTH=m.profile;return render()}
  if(m.t==='buyres'){toast(m.ok?'🪙 ✅':(m.m==='poor'?'🪙 '+at2('poork'):(m.m||'—')));return}
  if(m.t==='authok'){AUTH=m.profile;MYPIC=m.profile.pv?m.profile.ak+'.'+m.profile.pv:'';S.name=m.profile.user;localStorage.wdtAcct=1;localStorage.wdtAT=m.tok;localStorage.wdtUser=m.profile.user;save();authErr='';return render()}
@@ -257,7 +258,7 @@ function renderLb(){app.innerHTML=`<h2>🏆 ${t('leaderboard')}</h2><div class="
   const pic=x=>x.pv?x.u.toLowerCase()+'.'+x.pv:'';
   const val=x=>lbTab==='points'?x.v+' ⭐':lbTab==='play'?(x.v/3600).toFixed(1)+'h':lbTab==='coins'?x.v+' 🪙':lbTab==='wins'?x.w+' 🏆 · '+x.pts+' ⭐':'VIP'+x.vt+' · '+x.d+' '+at2('gdays');
   el.innerHTML=L.map((x,i)=>`<div class="row" style="justify-content:space-between;align-items:center"><span style="display:flex;align-items:center;gap:8px">${i+1}. ${avatar(x.av,0,26,pic(x))}<span${x.vt>=2?' style="color:#ffd45a"':''}>${esc(x.u)}${x.vt>=3?' 👑':''}</span></span><b>${val(x)}</b></div>`).join('')}).catch(()=>{})}
-function renderStats(){const a2=AUTH&&AUTH.stats;app.innerHTML=`<h2>📊 ${t('stats')}</h2><div class="card col grow">${a2?`<div>🎮 ${at2('stg')}: <b>${a2.g}</b></div><div>🏆 ${at2('stw')}: <b>${a2.w}</b> (🎭 ${a2.wi} · 🔍 ${a2.wn})</div><div>⭐ ${at2('stp')}: <b>${a2.pts}</b></div><div>🪙 ${at2('stc')}: <b>${a2.ce}</b></div><div>⏳ ${at2('stt')}: <b>${(a2.secs/3600).toFixed(1)}h</b></div>`:''}<h2>${t('ach')}</h2>${ACH.map(a3=>`<div>${S.ach[a3[0]]?'🏆':'🔒'} ${tl(a3[1])}</div>`).join('')}</div><button id="bk" class="p">${t('back')}</button>`;document.getElementById('bk').onclick=()=>{screen='home';render()}}
+function renderStats(){const a2=AUTH&&AUTH.stats;app.innerHTML=`<h2>📊 ${t('stats')}</h2><div class="card col grow">${a2?`<div>🎮 ${at2('stg')}: <b>${a2.g}</b></div><div>🏆 ${at2('stw')}: <b>${a2.w}</b> (🎭 ${a2.wi} · 🔍 ${a2.wn})</div><div>⭐ ${at2('stp')}: <b>${a2.pts}</b></div><div>🪙 ${at2('stc')}: <b>${a2.ce}</b></div><div>⏳ ${at2('stt')}: <b>${(a2.secs/3600).toFixed(1)}h</b></div>${AUTH&&AUTH.coin10k?`<div>🎁 <b>${AUTH.coin10k}</b></div>`:''}`:''}<h2>${t('ach')}</h2>${ACH.map(a3=>`<div>${S.ach[a3[0]]?'🏆':'🔒'} ${tl(a3[1])}</div>`).join('')}</div><button id="bk" class="p">${t('back')}</button>`;document.getElementById('bk').onclick=()=>{screen='home';render()}}
 function P(id){return st.players.find(p=>p.id===id)||{name:'?',av:0}}
 function chip(p,extra){return `<div class="chip ${p.conn?'':'off'} ${extra||''}">${avatar(p.av,p.id===me?S.frame:0,undefined,p.pic)}<span${p.vt>=2?' style="color:#ffd45a"':''}>${esc(p.name)}${p.vt>=3?' 👑':''}${p.adm?ADM:''}${p.id===st.host?' 👑':''}${p.ready?' ✔':''}${p.voted?' 🗳':''}</span><span class="dim">${p.score}</span></div>`}
 function secLeft(){return Math.max(0,Math.ceil((st.ends-(Date.now()+clockOff))/1000))}

@@ -146,7 +146,8 @@ function finish(r, why, guess) {
   r.roundEnd = now();
   for (const p of live(r)) { if (!p.ak || p.bot) continue; const acct = H.acct(p.ak); if (!acct) continue;
     const won = (p.id === r.imposter) ? impWin : !impWin;
-    H.award(p.ak, { g: 1, w: won ? 1 : 0, wi: (won && p.id === r.imposter) ? 1 : 0, wn: (won && p.id !== r.imposter) ? 1 : 0, pts: Math.max(0, p.score - (p.s0 || 0)), secs: Math.max(0, Math.round((r.roundEnd - (r.roundStart || r.roundEnd)) / 1000)), coins: Math.round((3 + (won ? 10 : 0) + (p.miniW || 0)) * H.mult(acct)) });
+    const ms = H.award(p.ak, { g: 1, w: won ? 1 : 0, wi: (won && p.id === r.imposter) ? 1 : 0, wn: (won && p.id !== r.imposter) ? 1 : 0, pts: Math.max(0, p.score - (p.s0 || 0)), secs: Math.max(0, Math.round((r.roundEnd - (r.roundStart || r.roundEnd)) / 1000)), coins: Math.round((3 + (won ? 10 : 0) + (p.miniW || 0)) * H.mult(acct)) });
+    if (ms) { for (const q of r.players) H.send(q, { t: 'chat', from: p.id, text: '🎁 ' + p.name + ' is the FIRST to collect 10,000 coins and wins the developer gift!', kind: 'msg' }); H.send(p, { t: 'giftcode', code: ms }); }
     H.send(p, { t: 'profile', profile: { ...H.pub(acct), admin: H.isAdm(p.ak), adminpw: H.adminpw() } }); }
   r.host = host(impWin ? 'fooled' : 'caught');
   r.result = { caught, impWin, stolen, why: why || null, guess: guess || null };
