@@ -125,7 +125,7 @@ function handle(req, res) {
 }
 const wss = new WebSocketServer({ server, maxPayload: 40 * 1024 });
 wss.on('connection', (ws, req) => {
-  ws.ip = cip(req); ws.alive = true; ws.on('pong', () => ws.alive = true); ws.ctx = null; ws.rate = { n: 0, t: now() };
+  ws.ip = cip(req); ws.miss = 0; ws.on('pong', () => ws.miss = 0); ws.ctx = null; ws.rate = { n: 0, t: now() };
   ws.on('message', buf => {
     const t0 = now(); if (t0 - ws.rate.t > 1000) ws.rate = { n: 0, t: t0 }; if (++ws.rate.n > 60) return;
     let m; try { m = JSON.parse(buf); } catch { return; } if (!m || typeof m.t !== 'string') return;
@@ -135,6 +135,6 @@ wss.on('connection', (ws, req) => {
   });
   ws.on('close', () => engine.onClose(ws));
 });
-setInterval(() => { wss.clients.forEach(ws => { if (!ws.alive) return ws.terminate(); ws.alive = false; try { ws.ping(); } catch {} });
-  for (const [k, r] of rooms) if (!engine.isPinned(r) && !engine.humans(r).length && r.emptySince && now() - r.emptySince > 120000) { clearTimeout(r.timer); rooms.delete(k); console.log('ROOM-DEL reaper', k); } }, 15000);
+setInterval(() => { wss.clients.forEach(ws => { if (ws.miss >= 2) return ws.terminate(); ws.miss++; try { ws.ping(); } catch {} });
+  for (const [k, r] of rooms) if (!engine.isPinned(r) && !engine.humans(r).length && r.emptySince && now() - r.emptySince > 120000) { clearTimeout(r.timer); rooms.delete(k); } }, 15000);
 server.listen(PORT, () => console.log('WDT server on', PORT));

@@ -1,3 +1,4 @@
+const path = require('path');
 // Instinct room-keeper bot for Who Drew That live server.
 const WS = require('ws');
 const fs = require('fs');
@@ -22,18 +23,28 @@ const me = () => players.find(p => p.id === myId);
 const WC_EN = { a:'apple',b:'banana',c:'cat',d:'dog',e:'egg',f:'fish',g:'grape',h:'house',i:'ice',j:'juice',k:'kite',l:'lion',m:'moon',n:'nose',o:'orange',p:'pen',q:'queen',r:'rain',s:'sun',t:'tree',u:'umbrella',v:'van',w:'water',x:'xray',y:'yellow',z:'zebra' };
 const WC_AR = { 'ا':'أسد','ب':'بيت','ت':'تفاح','ث':'ثعلب','ج':'جبل','ح':'حوت','خ':'خبز','د':'دب','ذ':'ذرة','ر':'رداء','ز':'زهرة','س':'سماء','ش':'شمس','ص':'صباح','ض':'ضوء','ط':'طائر','ظ':'ظل','ع':'عسل','غ':'غيمة','ف':'فراولة','ق':'قمر','ك':'كتاب','ل':'ليمون','م':'مدرسة','ن':'نجمة','ه':'هدية','و':'وردة','ي':'يد' };
 
+let _bp = null;
+function loadParts() {
+  if (_bp) return _bp;
+  const src = fs.readFileSync(path.join(__dirname, 'engine.js'), 'utf8');
+  const a = src.indexOf('// BEGIN-PARTS'), b = src.indexOf('// END-PARTS');
+  _bp = new Function(src.slice(a, b) + '\nreturn {botParts,PARTS};')();
+  return _bp;
+}
 function drawSmiley() {
-  // canvas 600x600; circle head + 2 eyes + smile
-  const circle = (cx, cy, r) => { const q = []; for (let a = 0; a <= 6.4; a += 0.2) q.push([Math.round(cx + r * Math.cos(a)), Math.round(cy + r * Math.sin(a))]); return q; };
-  const arc = (cx, cy, r, a0, a1) => { const q = []; for (let a = a0; a <= a1; a += 0.15) q.push([Math.round(cx + r * Math.cos(a)), Math.round(cy + r * Math.sin(a))]); return q; };
-  const strokes = [circle(300, 300, 140), circle(250, 260, 16), circle(350, 260, 16), arc(300, 310, 90, 0.3, 2.85)];
+  // draws subject-relevant parts (same part library as the server bots); imposter has no subject, so it draws from the category hint
+  let parts;
+  try { const bp = loadParts(); parts = bp.botParts(you.subject && you.subject.en, you.cat && you.cat.en); } catch (e) { LOG('parts load fail ' + e.message); }
+  const mk = f => f().map(z => [Math.max(10, Math.min(990, Math.round(z[0]))), Math.max(10, Math.min(990, Math.round(z[1])))]);
+  const ti = (turn && turn.i) || 0;
+  const strokes = parts ? [mk(parts[ti % parts.length]), mk(parts[(ti + 3) % parts.length])] : [];
   let i = 0;
   const step = () => {
-    if (i >= strokes.length) { send({ t: 'drawdone' }); LOG('drew smiley, drawdone'); return; }
+    if (i >= strokes.length) { send({ t: 'drawdone' }); LOG('drew parts of ' + (you.subject ? you.subject.en : '(imposter:' + (you.cat && you.cat.en) + ')') + ', drawdone'); return; }
     const pts = strokes[i];
     send({ t: 's0', c: 0, s: 6, x: pts[0][0], y: pts[0][1] });
     for (let k = 1; k < pts.length; k += 12) send({ t: 's1', pts: pts.slice(k, k + 12) });
-    i++; setTimeout(step, 120);
+    i++; setTimeout(step, 200);
   };
   step();
 }
