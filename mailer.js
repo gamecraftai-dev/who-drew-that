@@ -1,11 +1,12 @@
 // Outbound email via Brevo HTTP API (free tier, 300/day). Render free blocks SMTP ports,
-// so an HTTP API is required. Without BREVO_API_KEY the mailer logs instead (dev/tests).
+// so an HTTP API is required. Without BREVO_API_KEY it FAILS CLOSED (no send, no code logged); only MAIL_DEV=1 (tests) logs codes.
 const https = require('https');
 const KEY = process.env.BREVO_API_KEY || '';
 const FROM = process.env.MAIL_FROM || 'badar.el.hassnawi@gmail.com';
 const FROMNAME = process.env.MAIL_FROM_NAME || 'Who Drew That?';
 function sendMail(to, subject, text) {
   return new Promise(res => {
+    if (!KEY && process.env.MAIL_DEV !== '1') { console.error('mail: BREVO_API_KEY missing, refusing to send'); return res({ ok: false, nokey: true }); }
     if (!KEY) { console.log('[MAIL-DEV] to=' + to + ' | ' + subject + ' | ' + text.replace(/\n/g, ' / ')); return res({ ok: true, dev: true }); }
     const body = JSON.stringify({ sender: { email: FROM, name: FROMNAME }, to: [{ email: to }], subject, textContent: text });
     const rq = https.request({ hostname: 'api.brevo.com', path: '/v3/smtp/email', method: 'POST', headers: { 'api-key': KEY, 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } }, r => {
