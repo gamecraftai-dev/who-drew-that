@@ -17,6 +17,7 @@ const engine = createEngine({
   award: (k, d) => A.award(k, d), pub: a => A.pub(a), mult: a => A.mult(a),
   key: u => A.key(u), exists: u => A.exists(u), reservedName: u => A.reservedName(u),
   setPic: (u, d) => A.setPic(u, d), grant: (u, o) => A.grant(u, o), buy: (u, i) => A.buy(u, i),
+  setLoc: (u, c, ci) => A.setLoc(u, c, ci),
   signup: o => A.signup(o), login: o => A.login(o), byToken: (u, t) => A.byToken(u, t), vipd: a => A.vipd(a),
   sha256: s => crypto.createHash('sha256').update(s).digest(),
   safeEq: (a, b) => { try { return crypto.timingSafeEqual(a, b); } catch { return false; } },

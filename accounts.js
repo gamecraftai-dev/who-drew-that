@@ -63,5 +63,6 @@ function lb() { const es = Object.values(db).map(a => { const s = Object.assign(
   return { points: top(es, 'pts'), play: top(es, 'secs'), coins: top(es, 'ce'),
     wins: es.filter(x => x.w > 0).sort((a, b) => b.w - a.w || b.pts - a.pts).slice(0, 20).map(x => ({ u: x.u, av: x.av, pv: x.pv, vt: x.vt, w: x.w, pts: x.pts })),
     vip: es.filter(x => x.vt > 0).sort((a, b) => b.vt - a.vt || b.d - a.d).slice(0, 20).map(x => ({ u: x.u, av: x.av, pv: x.pv, vt: x.vt, d: x.d })) }; }
+function setLoc(user, country, city) { const a = db[key(user)]; if (!a) return false; a.country = String(country || '').slice(0, 30); a.city = String(city || '').slice(0, 30); save(); return true; }
 const pub = a => ({ vip: vipd(a) > 0, vipd: vipd(a), vipTier: tier(a), mult: mult(a), coins: a.coins || 0, cards: a.cards || 0, perks: a.perks || {}, stats: Object.assign(ST0(), a.stats), owns: a.owns || { f: [0], b: [0] }, pv: a.picv || '', ak: key(a.user), user: a.user, city: a.city, country: a.country, age: a.age });
-module.exports = { grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName };
+module.exports = { grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName, setLoc };

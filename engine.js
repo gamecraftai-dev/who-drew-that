@@ -189,6 +189,7 @@ function handle(ws, m) {
     if (it.tier) o.vipTier = Math.max(1, Math.min(3, it.tier | 0));
     if (!o.vip && !o.vipDays && !o.coins && !o.cards && !o.perks) return H.sendws(ws, { t: 'giftres', ok: false, m: 'empty', user: u });
     const res = H.grant(u, o); console.log('GIFT', H.key(ws.acct.user), 'to', H.key(u), JSON.stringify(o), !!res); return H.sendws(ws, { t: 'giftres', ok: !!res, user: u, res }); }
+  if (m.t === 'setloc') { if (!ws.acct) return H.sendws(ws, { t: 'autherr', m: 'needlogin' }); H.setLoc(ws.acct.user, m.country, m.city); return H.sendws(ws, { t: 'profile', profile: { ...H.pub(ws.acct), admin: H.isAdm(ws.acct.user), adminpw: H.adminpw() } }); }
   if (m.t === 'setpic') { if (!ws.acct) return; const v = H.setPic(ws.acct.user, m.data); if (!v) return H.sendws(ws, { t: 'autherr', m: 'badpic' }); H.sendws(ws, { t: 'picok', pv: v }); if (ws.ctx) broadcast(ws.ctx.r); return; }
   if (m.t === 'buy') { if (!ws.acct) return H.sendws(ws, { t: 'buyres', ok: false, m: 'needlogin' }); const br = H.buy(ws.acct.user, String(m.item || '')); H.sendws(ws, { t: 'buyres', ...br }); if (br.ok) H.sendws(ws, { t: 'profile', profile: { ...H.pub(ws.acct), admin: H.isAdm(ws.acct.user), adminpw: H.adminpw() } }); return; }
   if (m.t === 'signup' || m.t === 'login' || m.t === 'resume') {
@@ -217,7 +218,8 @@ function handle(ws, m) {
       if (s.custom !== undefined) { const list = [...new Set(String(s.custom || '').split(/[\n,،;]/).map(w => H.clean(w).trim().slice(0, 24)).filter(w => w.length >= 2))].slice(0, 24); r.customWords = list.length >= 3 ? list : null; }
       return broadcast(r);
     case 'start': if (r.hostId !== p.id || (r.phase !== 'lobby' && r.phase !== 'result')) return;
-      if (live(r).length < 4) return H.sendws(ws, { t: 'err', m: 'need4' });
+      const minP = (ws.acct && H.isAdm(ws.acct.user) && !p.admOff) ? 2 : 3;
+      if (live(r).length < minP) return H.sendws(ws, { t: 'err', m: 'need4' });
       if (r.phase === 'result') r.players = r.players.filter(x => x.conn);
       return startRound(r);
     case 's0': if (!drawOK(r, p)) return; r.strokes.push({ p: p.id, c: m.c | 0, s: Math.min(24, Math.max(2, m.s | 0)), pts: [[m.x | 0, m.y | 0]], turn: r.turn }); return fan(r, p, { t: 's0', c: m.c | 0, s: Math.min(24, Math.max(2, m.s | 0)), x: m.x | 0, y: m.y | 0 });
@@ -253,7 +255,7 @@ const later = (r, ms, fn) => setTimeout(() => { if (rooms.get(r.code) === r) try
 function lobbyCheck(r) {
   if (!r.isPublic || r.phase !== 'lobby') return;
   const h = humans(r).length; if (!h) return;
-  if (!r.lobbyEnds) { r.lobbyEnds = now() + LOBBY_MS; r.lobbyT = setTimeout(() => { if (rooms.get(r) === undefined && !rooms.has(r.code)) return; r.lobbyEnds = 0; if (r.phase !== 'lobby' || !humans(r).length) return; while (r.players.length < 4) addBot(r); startRound(r); }, LOBBY_MS); broadcast(r); }
+  if (!r.lobbyEnds) { r.lobbyEnds = now() + LOBBY_MS; r.lobbyT = setTimeout(() => { if (rooms.get(r) === undefined && !rooms.has(r.code)) return; r.lobbyEnds = 0; if (r.phase !== 'lobby' || !humans(r).length) return; while (r.players.length < 3) addBot(r); startRound(r); }, LOBBY_MS); broadcast(r); }
 }
 function drawShape(r, p) {
   const type = Math.floor(Math.random() * 4), cx = 250 + Math.random() * 500, cy = 250 + Math.random() * 500, R = 70 + Math.random() * 150, pts = [];
@@ -277,7 +279,7 @@ function botsAct(r) {
   if (ph === 'vote' || ph === 'runoff') for (const b of bots) later(r, 2000 + Math.random() * 7000, () => { if (r.phase !== ph) return; const c = (ph === 'runoff' ? r.tied.map(id => byId(r, id)) : live(r)).filter(x => x && x.id !== b.id); if (!c.length) return; r.votes[b.id] = c[Math.floor(Math.random() * c.length)].id; if (live(r).every(x => r.votes[x.id] !== undefined)) tally(r, ph === 'runoff'); else broadcast(r); });
   if (ph === 'defense') { const a = byId(r, r.accused); if (a && a.bot) later(r, 3000, () => { if (r.phase === 'defense') { const l = BOT_DEF[Math.floor(Math.random() * BOT_DEF.length)]; r.defense = l[Math.random() < 0.5 ? 0 : 1]; broadcast(r); later(r, 4000, () => { if (r.phase === 'defense') { clearTimeout(r.timer); afterDefense(r); } }); } }); }
   if (ph === 'guess') { const i = byId(r, r.imposter); if (i && i.bot) later(r, 5000 + Math.random() * 8000, () => { if (r.phase === 'guess') { const pool = H.W.filter(w => w[0] === r.subj[0]); const g = Math.random() < 0.25 ? r.subj[2] : pool[Math.floor(Math.random() * pool.length)][2]; clearTimeout(r.timer); finish(r, null, g); } }); }
-  if (ph === 'result' && r.isPublic && humans(r).length) later(r, 20000, () => { if (r.phase === 'result' && humans(r).length) { r.players = r.players.filter(x => x.conn); while (r.players.length < 4) addBot(r); startRound(r); } });
+  if (ph === 'result' && r.isPublic && humans(r).length) later(r, 20000, () => { if (r.phase === 'result' && humans(r).length) { r.players = r.players.filter(x => x.conn); while (r.players.length < 3) addBot(r); startRound(r); } });
 }
 setInterval(() => { const open = [...rooms.values()].filter(x => x.isPublic && x.phase === 'lobby' && x.players.length < 6); if (!open.length) makeRoom(true); }, 5000);
 function listPublic() { return [...rooms.values()].filter(x => (x.isPublic || x.isListed) && x.phase === 'lobby' && x.players.length < 6 && humans(x).length).map(x => ({ code: x.code, n: x.players.length, max: x.maxP || 6, ds: x.settings.drawSecs, host: (byId(x, x.hostId) || {}).name })); }
