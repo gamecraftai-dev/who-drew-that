@@ -274,8 +274,8 @@ function handle(ws, m) {
     if (m.t === 'admorder') { const r = H.setOrder(String(m.id || ''), String(m.st || '')); if (r.ok) console.log('ORDER-' + r.order.status.toUpperCase(), r.order.id, r.order.user); const pr = H.byOrderUser(r.order && r.order.user); if (r.ok && pr) for (const c of H.clientsOf(r.order.user)) H.sendws(c, { t: 'profile', profile: { ...H.pub(pr), admin: H.isAdm(r.order.user), adminpw: H.adminpw() } }); if (!r.ok) return H.sendws(ws, { t: 'admordersres', ok: false, m: r.err }); }
     return H.sendws(ws, { t: 'admordersres', ok: true, list: H.allOrders() });
   }
-  if (m.t === 'signup') return H.sendws(ws, { t: 'autherr', m: 'nosignup' });
-  if (m.t === 'login' || m.t === 'resume') {
+  if (m.t === 'signup' && H.ready) return H.sendws(ws, { t: 'autherr', m: 'nosignup' });
+  if (m.t === 'signup' || m.t === 'login' || m.t === 'resume') {
     const now0 = Date.now(); ws.authN = (ws.authN || []).filter(x => now0 - x < 60000); if (m.t !== 'resume' && ws.authN.length >= 8) return H.sendws(ws, { t: 'autherr', m: 'slow' });
     const binf = H.banInfo ? H.banInfo(m.user) : null; if (binf) return H.sendws(ws, { t: 'autherr', m: 'banned', until: binf.until, reason: binf.reason });
     let o; if (m.t === 'resume') { const a = H.byToken(m.user, m.tok); o = a ? { acct: a, tok: m.tok } : { err: 'badlogin' }; } else o = m.t === 'signup' ? H.signup(m) : H.login(m);
