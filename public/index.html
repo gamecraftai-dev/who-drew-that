@@ -118,7 +118,10 @@ function sfx(n){if(!S.sfx||!SFXV[n])return;try{const a=new Audio('/assets/sfx/'+
 document.addEventListener('click',e=>{if(e.target.closest('button'))sfx(e.target.closest('#bk,#lv')?'back':'click')},true);
 // net
 function connect(){const p=location.protocol==='https:'?'wss':'ws';ws=(OFFLINE&&window.OfflineWS)?new OfflineWS():new WebSocket(p+'://'+location.host);
-ws.onopen=()=>{connTries=0;if(localStorage.wdtAT&&localStorage.wdtUser)send({t:'resume',user:localStorage.wdtUser,tok:localStorage.wdtAT});const tk=sessionStorage.wdtTok||localStorage.wdtTok;if(tk&&(st||wantRejoin))send({t:'rejoin',token:tk});if(pendingMsg){send(pendingMsg);pendingMsg=null}render()};
+ws.onopen=()=>{connTries=0;const lu=OFFLINE?(localStorage.wdtLUser||''):(localStorage.wdtUser||''),lt=OFFLINE?(localStorage.wdtLTok||''):(localStorage.wdtAT||'');
+ if(OFFLINE&&(!lu||!lt)){const gp=localStorage.wdtLP||(localStorage.wdtLP=Math.random().toString(36).slice(2,10)+'x');const gu=localStorage.wdtLUser||(localStorage.wdtLUser='Player'+Math.floor(1000+Math.random()*9000));send({t:'signup',user:gu,pass:gp,city:'',country:'',age:18,av:S.av||0});}
+ else if(lu&&lt)send({t:'resume',user:lu,tok:lt});
+ const tk=sessionStorage.wdtTok||localStorage.wdtTok;if(tk&&(st||wantRejoin))send({t:'rejoin',token:tk});if(pendingMsg){send(pendingMsg);pendingMsg=null}render()};
 ws.onmessage=e=>{lastRx=Date.now();onMsg(JSON.parse(e.data))};
 ws.onclose=()=>{setTimeout(connect,Math.min(4000,500*++connTries));render()}}
 function send(o){if(o&&['create','quick','join'].includes(o.t)){o.sk=S.skin|0;if(S.admOff)o.admOff=1}if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));else{pendingMsg=o;}}
@@ -150,7 +153,7 @@ function renderAuth(){const su=authMode==='signup';
  app.innerHTML=`${head()}<div class="card col grow" style="overflow:auto;-webkit-overflow-scrolling:touch"><h2>${su?at('profile'):at('login')}</h2><input id="au" maxlength="16" autocomplete="username" placeholder="${su?at('user'):at('user')+' / '+at('email')}" value="${esc(localStorage.wdtUser||'')}">
  <div id="aum" class="dim" style="min-height:18px"></div>${su?`<input id="ae" type="email" autocomplete="email" placeholder="${at('email')}"><div class="row" style="align-items:center"><input id="aoq" autocomplete="off" placeholder="${at('country')}" style="flex:1"><span id="aof" style="font-size:22px"></span></div><div id="aol" style="max-height:180px;overflow:auto"></div><select id="ac" disabled style="opacity:.6"><option value="">${at('city')}</option></select><input id="aa" type="number" inputmode="numeric" min="5" max="99" placeholder="${at('age')}">`:''}
  ${su?'':`<input id="ap" type="password" autocomplete="current-password" placeholder="${at('pass')}">`}
- <div class="c" id="aerr" style="color:#ff6b81">${authErr}</div><button class="p" id="ago">${su?at('sendcode'):at('goin')}</button><button id="asw">${su?at('have'):at('newacc')}</button>${su?'':`<button id="afg">${at('forgot')}</button>`}</div>`;
+ <div class="c" id="aerr" style="color:#ff6b81">${authErr}</div><button class="p" id="ago">${su?at('sendcode'):at('goin')}</button><button id="asw">${su?at('have'):at('newacc')}</button>${su?'':`<button id="afg">${at('forgot')}</button>`}<button id="aoff" style="${(!ws||ws.readyState!==1)?'border:2px solid var(--acc2)':''}">${S.lang==='ar'?'🤖 لعب بدون نت':'🤖 Offline vs bots'}</button></div>`;
  if(su){const q=document.getElementById('aoq'),l=document.getElementById('aol'),fs=document.getElementById('aof');const setF=cc=>{fs.textContent=cflag(cc)};if(AF.o){const g0=GEO.find(x=>x[0]===AF.o);if(g0){q.value=cname(g0);setF(AF.o)}loadCities(AF.o)}
   q.oninput=()=>{const v=q.value.trim().toLowerCase();if(!v){l.innerHTML='';setF('');return}const m=GEO.filter(g=>cname(g).toLowerCase().includes(v)||g[1].toLowerCase().includes(v)||g[0].toLowerCase()===v).slice(0,8);l.innerHTML=m.map(g=>`<div class="citem" data-cc="${g[0]}" style="padding:11px;border-bottom:1px solid #33264f;border-radius:8px">${cflag(g[0])} ${esc(cname(g))}</div>`).join('')||`<div class="dim" style="padding:8px">—</div>`;if(m.length===1){AF.o=m[0][0];AF.c='';q.value=cname(m[0]);setF(AF.o);l.innerHTML='';loadCities(AF.o)}};
   l.onclick=e=>{const it=e.target.closest('[data-cc]');if(!it)return;AF.o=it.dataset.cc;AF.c='';q.value=it.textContent.replace(/^\S+\s/u,'');setF(AF.o);l.innerHTML='';loadCities(AF.o)};
@@ -159,7 +162,8 @@ function renderAuth(){const su=authMode==='signup';
  document.getElementById('asw').onclick=()=>{authMode=su?'login':'signup';authErr='';renderAuth()};
  document.getElementById('ago').onclick=()=>{const g=i=>document.getElementById(i)?document.getElementById(i).value:'';const user=g('au').trim();const ee=document.getElementById('aerr');localStorage.wdtUser=user;authErr='';
   ee.textContent=(!ws||ws.readyState!==1)?'⏳ '+t('conn'):'';send(su?{t:'signup2',user,email:g('ae').trim(),city:g('ac'),country:cname(GEO.find(x=>x[0]===AF.o)||['','']),age:+g('aa'),av:S.av}:{t:'login',user,pass:g('ap')})};
- const fg=document.getElementById('afg');if(fg)fg.onclick=()=>{authMode='forgot';authErr='';renderAuth()}}
+ const fg=document.getElementById('afg');if(fg)fg.onclick=()=>{authMode='forgot';authErr='';renderAuth()};
+ const ao=document.getElementById('aoff');if(ao)ao.onclick=()=>{localStorage.wdtOffline='1';location.reload()}}
 function onMsg(m){
  if(m.t==='redeemres'){if(m.ok){const p=[];if(m.r.coins)p.push('+'+m.r.coins+' 🪙');if(m.r.cards)p.push('+'+m.r.cards+' 🃏');if(m.r.vipDays)p.push('+'+m.r.vipDays+' '+at2('gdays')+' VIP');if(m.r.skin)p.push('👑 +'+at2('skins'));toast(at2('rok')+' '+p.join(' · '))}else toast(m.m==='used'?at2('rused'):at2('rbad'));return render()}
  if(m.t==='mkcoderes'){admMsg=m.ok?at2('mkdone')+': '+m.code:'Failed: '+(m.m||'');return render()}
@@ -174,8 +178,10 @@ function onMsg(m){
  if(typeof rdMsg==='function'&&rdMsg(m))return;
  if(m.t==='buyres'){toast(m.ok?'🪙 ✅':(m.m==='poor'?'🪙 '+at2('poork'):(m.m==='needlogin'?(localStorage.wdtAT?'⏳ '+t('conn'):at('needlogin')):(m.m||'—'))));return}
  if(m.t==='needcode'){pendEmail=m.email;authMode=m.kind==='reset'?'reset':'verify';authErr='';return render()}
- if(m.t==='authok'){AUTH=m.profile;MYPIC=m.profile.pv?m.profile.ak+'.'+m.profile.pv:'';S.name=m.profile.user;if(m.profile.admin)S.admOff=!!m.profile.admOff;localStorage.wdtAcct=1;localStorage.wdtAT=m.tok;localStorage.wdtUser=m.profile.user;save();authErr='';return render()}
- if(m.t==='autherr'){if(m.m==='badlogin'&&localStorage.wdtAT&&!AUTH){delete localStorage.wdtAT}const ae=document.getElementById('aerr');const mm=(AT[S.lang]&&AT[S.lang][m.m])||AT.en[m.m]?at(m.m):at2(m.m);if(ae){ae.textContent=mm;return}authErr=mm;toast(mm);return render()}
+ if(m.t==='authok'){AUTH=m.profile;MYPIC=m.profile.pv?m.profile.ak+'.'+m.profile.pv:'';S.name=m.profile.user;if(m.profile.admin)S.admOff=!!m.profile.admOff;localStorage.wdtAcct=1;if(OFFLINE){localStorage.wdtLUser=m.profile.user;localStorage.wdtLTok=m.tok}else{localStorage.wdtAT=m.tok;localStorage.wdtUser=m.profile.user}save();authErr='';return render()}
+ if(m.t==='autherr'){if(OFFLINE&&m.m==='taken'&&localStorage.wdtLP){send({t:'login',user:localStorage.wdtLUser,pass:localStorage.wdtLP});return}
+ if(OFFLINE&&m.m==='badlogin'&&localStorage.wdtLTok){delete localStorage.wdtLTok;location.reload();return}
+ if(m.m==='badlogin'&&localStorage.wdtAT&&!AUTH){delete localStorage.wdtAT}const ae=document.getElementById('aerr');const mm=(AT[S.lang]&&AT[S.lang][m.m])||AT.en[m.m]?at(m.m):at2(m.m);if(ae){ae.textContent=mm;return}authErr=mm;toast(mm);return render()}
  if(m.t==='joined'){me=m.id;localStorage.wdtTok=m.token;sessionStorage.wdtTok=m.token;wantRejoin=true;if(OFFLINE)send({t:'bots',n:4})}
  else if(m.t==='err'){toast(m.m==='notactive'?tn2('notyet'):(t('err')[m.m]||m.m));if(m.m==='norejoin'){st=null;me=null;wantRejoin=null;localStorage.removeItem('wdtTok');sessionStorage.removeItem('wdtTok');screen='home';render()}}
  else if(m.t==='state'){const prev=st;clockOff=m.now-Date.now();st=m;screen='game';setTimeout(vcSync,50);
