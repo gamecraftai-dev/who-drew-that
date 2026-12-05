@@ -115,7 +115,7 @@ function onMsg(m) {
   if (m.t === 'authok') {
     LOG('authok as ' + (m.profile && m.profile.user));
     fs.writeFileSync('/tmp/instinct-tok', m.tok, { mode: 0o600 });
-    if (!roomCode) send({ t: 'create', maxP: 4, drawSecs: 20, discSecs: 180 });
+    if (!roomCode) send({ t: 'create', maxP: 6, drawSecs: 20, discSecs: 180 });
     else send({ t: 'rejoin', code: roomCode, token: myToken, name: USER, av: 0 });
     return;
   }
@@ -132,7 +132,7 @@ function onMsg(m) {
   if (m.t === 'chat' && m.from && m.from !== myId) {
     const tx = (m.text || '').toLowerCase();
     const fromP = players.find(p => p.id === m.from);
-    if (fromP && !fromP.bot && phase === 'lobby' && /^(start|go|ابدأ|يلا|بدا)/.test(tx.trim())) {
+    if (fromP && !fromP.bot && phase === 'lobby' && /^(start|go|ابدأ|ابدء|ابدا|يلا|بدا)/.test(tx.trim())) {
       if (lobbyStartTimer) { clearTimeout(lobbyStartTimer); lobbyStartTimer = null; }
       if (humans().length >= 2) { send({ t: 'start' }); LOG('start requested by ' + fromP.name); }
     }
@@ -141,7 +141,7 @@ function onMsg(m) {
   if (m.t === 'err') {
     LOG('ERR ' + m.m);
     if (m.m === 'norejoin' && roomCode) { myToken = null; LOG('rejoin failed, trying join-by-code ' + roomCode); return setTimeout(() => send({ t: 'join', code: roomCode, name: USER, av: 0 }), 400); }
-    if (m.m === 'norejoin' || m.m === 'noroom' || m.m === 'full') { roomCode = null; myToken = null; try { fs.unlinkSync(CODE_FILE); fs.unlinkSync(ROOMFILE); } catch {} setTimeout(() => send({ t: 'create', maxP: 4, drawSecs: 20, discSecs: 180 }), 500); }
+    if (m.m === 'norejoin' || m.m === 'noroom' || m.m === 'full') { roomCode = null; myToken = null; try { fs.unlinkSync(CODE_FILE); fs.unlinkSync(ROOMFILE); } catch {} setTimeout(() => send({ t: 'create', maxP: 6, drawSecs: 20, discSecs: 180 }), 500); }
     return;
   }
 }
