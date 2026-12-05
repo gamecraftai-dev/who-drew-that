@@ -1,0 +1,8 @@
+Animated reactions: free animations from LottieFiles (https://lottiefiles.com), used under the Lottie Simple License (FL 9.13.21), which permits free commercial use, modification and distribution; attribution is not required but given here.
+fire.json   - "Fire" by animoox            - https://lottiefiles.com/free-animation/fire-NG4n3YU51z
+lmao.json   - "LMAO" by thesub             - https://lottiefiles.com/free-animation/lmao-1qkQEF63u3
+sad.json    - "Sad emoji" by jkkim0124     - https://lottiefiles.com/free-animation/sad-emoji-sWSDs4ux5z
+cry.json    - "Crying emoji" by lhgfbbx7pjxaop0y - https://lottiefiles.com/free-animation/crying-emoji-2mGWc6v5n5
+cool.json   - "Cool emoji" by yogeshpal    - https://lottiefiles.com/free-animation/cool-emoji-z9W5yjILNX
+star.json   - "Star strike emoji" by jkkim0124 - https://lottiefiles.com/free-animation/star-strike-emoji-1eTjCWVFPo
+Player: lottie-web 5.12.2 (lottie_light.min.js), MIT License, (c) 2015 Bodymovin.
