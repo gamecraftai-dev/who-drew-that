@@ -15,7 +15,8 @@ const HOST = {
   quiz: [["Answer honestly. Or don't.","جاوب بصدق. أو لا."],["The Imposter is bluffing right now.","المحتال يمثّل الآن."]],
   copy: [["Copy it. Every line counts.","قلّدها. كل خط مهم."]],
   caught: [["The mask drops!","سقط القناع!"]],
-  fooled: [["The Imposter fooled you all.","المحتال خدعكم جميعا."]]
+  fooled: [["The Imposter fooled you all.","المحتال خدعكم جميعا."]],
+  elim: [["Not the Imposter — they are out. Keep drawing!","ليس المحتال — خرج من اللعبة. أكملوا الرسم!"]]
 };
 function host(k) { const h = pick(HOST[k]); return { en: h[0], ar: h[1] }; }
 function newCode() { let c; do { c = String(Math.floor(1000 + Math.random() * 9000)); } while (rooms.has(c)); return c; }
@@ -44,7 +45,7 @@ setInterval(() => {
 }, 10000);
 
 const byId = (r, id) => r.players.find(p => p.id === id);
-const live = r => r.players.filter(p => p.conn);
+const live = r => r.players.filter(p => p.conn && !p.out);
 const humans = r => r.players.filter(p => p.conn && !p.bot);
 const BOTNAMES = ['Sami','Layla','Yassin','Noor','Zaki','Hana','Omar','Rita'];
 function setPhase(r, phase, secs) {
@@ -54,7 +55,7 @@ function setPhase(r, phase, secs) {
 }
 function view(r, p) {
   const isImp = r.imposter === p.id, inGame = r.phase !== 'lobby' && r.subj;
-  const you = { id: p.id, token: undefined };
+  const you = { id: p.id, token: undefined, out: !!p.out };
   if (inGame) {
     you.role = isImp ? 'imposter' : 'insider';
     you.cat = { en: r.subj[0], ar: r.subj[1] };
@@ -62,7 +63,7 @@ function view(r, p) {
     else { you.subject = { en: r.subj[2], ar: r.subj[3] }; you.facts = { en: r.subj[6], ar: r.subj[7] }; }
   }
   const o = { t: 'state', now: now(), code: r.code, phase: r.phase, ends: r.ends, host: r.hostId, settings: r.settings, round: r.round,
-    players: r.players.map(x => ({ id: x.id, name: x.name, av: x.av, score: x.score, conn: x.conn, adm: H.isAdm(x.ak) && !x.admOff, vt: H.tierK(x.ak), pic: x.ak && H.picv(x.ak) ? x.ak + '.' + H.picv(x.ak) : (x.sk ? 'sk.' + x.sk : ''), bot: !!x.bot, voice: !!x.voice, ready: !!x.ready, voted: r.votes[x.id] !== undefined })),
+    players: r.players.map(x => ({ id: x.id, name: x.name, av: x.av, score: x.score, conn: x.conn, adm: H.isAdm(x.ak) && !x.admOff, vt: H.tierK(x.ak), pic: x.ak && H.picv(x.ak) ? x.ak + '.' + H.picv(x.ak) : (x.sk ? 'sk.' + x.sk : ''), bot: !!x.bot, voice: !!x.voice, ready: !!x.ready, voted: r.votes[x.id] !== undefined, out: !!x.out })),
     you, turn: r.phase === 'draw' ? { i: r.turn, n: r.order.length, drawer: r.order[r.turn] } : undefined,
     hostLine: r.host, tied: r.tied, accused: r.accused, lobbyEnds: r.lobbyEnds || 0, pub: r.isPublic, tn: !!r.isTournament };
   if (r.phase === 'wc' || r.phase === 'wcr') { o.wc = { letter: r.wcLetter, sent: r.wcWords && r.wcWords[p.id] !== undefined }; if (r.phase === 'wcr') o.wcRes = r.wcRes; }
@@ -80,13 +81,15 @@ function view(r, p) {
   return o;
 }
 function broadcast(r) { for (const p of r.players) H.send(p, view(r, p)); }
-function startRound(r) {
+function startRound(r, keepSubj) {
+  if (!keepSubj) {
   const isCustom = r.customWords && r.customWords.length >= 3;
   let cands = H.W.filter(w => !r.used.has(w[2]) && (r.settings.cat === 'all' || w[0] === r.settings.cat));
   if (isCustom) { const cw = r.customWords.filter(w => !r.used.has('c:' + w)); const wp = cw.length ? cw : r.customWords; if (!cw.length) r.customWords.forEach(w => r.used.delete('c:' + w)); const w = pick(wp); cands = [['Custom', 'مخصص', w, w, '', '', CF[0], CF[1]]]; }
   const pool = cands.length ? cands : H.W; if (!cands.length) r.used.clear();
   r.subj = pick(pool); r.used.add(isCustom ? 'c:' + r.subj[2] : r.subj[2]);
-  const ps = live(r); r.imposter = pick(ps).id; r.round++; r.fi = Math.floor(Math.random()*3); r.fact = { en: r.subj[6][r.fi], ar: r.subj[7][r.fi] }; r.strokes = []; r.votes = {}; r.tied = null; r.accused = null; r.result = null; r.defense = null; r.votesFinal = null;
+  r.imposter = pick(live(r)).id; }
+  const ps = live(r); r.round++; r.fi = Math.floor(Math.random()*3); r.fact = { en: r.subj[6][r.fi], ar: r.subj[7][r.fi] }; r.strokes = []; r.votes = {}; r.tied = null; r.accused = null; r.result = null; r.defense = null; r.votesFinal = null;
   r.players.forEach(p => { p.ready = false; p.s0 = p.score; p.miniW = 0; }); r.roundStart = now();
   const order = shuffle(ps.map(p => p.id)); r.order = []; for (let i = 0; i < r.settings.rounds; i++) r.order.push(...order);
   r.turn = 0; r.host = host('reveal');
@@ -154,12 +157,12 @@ function tally(r, runoff) {
   r.votesFinal = { ...r.votes };
   if (top.length === 1) { r.accused = top[0]; return startDefense(r); }
   if (!runoff && top.length > 1) { r.tied = top; r.votes = {}; return setPhase(r, 'runoff', T.runoff); }
-  r.accused = null; finish(r, 'tie');
+  r.accused = null; if (r.round >= 3) return finish(r, 'tie'); return startRound(r, true);
 }
 function startDefense(r) { r.defense = null; setPhase(r, 'defense', T.defense); }
 function afterDefense(r) {
   if (r.accused === r.imposter) { r.host = host('caught'); setPhase(r, 'guess', T.guess); }
-  else finish(r, 'wrong');
+  else { const a = byId(r, r.accused); if (a) a.out = true; if (r.round >= 3) return finish(r, 'survived'); r.host = host('elim'); startRound(r, true); }
 }
 function finish(r, why, guess) {
   const caught = r.accused === r.imposter; let impWin = !caught, stolen = false;
@@ -290,7 +293,7 @@ function handle(ws, m) {
       for (const q of r.players) H.send(q, { t: 'chat', from: p.id, text: tx.trim().slice(0, 60), kind: m.kind === 'emoji' ? 'emoji' : 'msg' }); return; }
     case 'accuse': if (r.phase !== 'discuss' || !byId(r, m.target)) return; for (const q of r.players) H.send(q, { t: 'chat', from: p.id, accuse: m.target }); return;
     case 'ready': if (r.phase !== 'discuss') return; p.ready = true; if (live(r).every(x => x.ready)) startVote(r); else broadcast(r); return;
-    case 'vote': if ((r.phase !== 'vote' && r.phase !== 'runoff') || !byId(r, m.target) || m.target === p.id) return;
+    case 'vote': if ((r.phase !== 'vote' && r.phase !== 'runoff') || p.out || !byId(r, m.target) || byId(r, m.target).out || m.target === p.id) return;
       if (r.phase === 'runoff' && !r.tied.includes(m.target)) return; r.votes[p.id] = m.target;
       if (live(r).every(x => r.votes[x.id] !== undefined)) tally(r, r.phase === 'runoff'); else broadcast(r); return;
     case 'defense': if (r.phase !== 'defense' || r.accused !== p.id) return; { const tx = H.clean(m.text); if (!tx) return; r.defense = tx.slice(0, 80); broadcast(r); } return;
