@@ -315,8 +315,67 @@ const later = (r, ms, fn) => setTimeout(() => { if (rooms.get(r.code) === r) try
 function lobbyCheck(r) {
   if (!r.isPublic || r.phase !== 'lobby') return;
   const h = humans(r).length; if (!h) return;
-  if (!r.lobbyEnds) { r.lobbyEnds = now() + LOBBY_MS; r.lobbyT = setTimeout(() => { if (rooms.get(r) === undefined && !rooms.has(r.code)) return; r.lobbyEnds = 0; if (r.phase !== 'lobby' || !humans(r).length) return; while (r.players.length < 3) addBot(r); startRound(r); }, LOBBY_MS); broadcast(r); }
+  if (!r.lobbyEnds) { r.lobbyEnds = now() + LOBBY_MS; r.lobbyT = setTimeout(() => { if (rooms.get(r) === undefined && !rooms.has(r.code)) return; r.lobbyEnds = 0; if (r.phase !== 'lobby' || !humans(r).length) return; while (r.players.length < 4) addBot(r); startRound(r); }, LOBBY_MS); broadcast(r); }
 }
+// ---- Smart bot part drawing: bots draw one subject-relevant PART per turn (collaborative picture) ----
+function _el(cx,cy,rx,ry){const q=[];for(let a=0;a<=6.4;a+=0.25)q.push([cx+rx*Math.cos(a),cy+ry*Math.sin(a)]);return q}
+function _ln(x1,y1,x2,y2){const q=[];for(let t=0;t<=1.001;t+=0.15)q.push([x1+t*(x2-x1),y1+t*(y2-y1)]);return q}
+function _rc(x,y,w,h){return _ln(x,y,x+w,y).concat(_ln(x+w,y,x+w,y+h).slice(1),_ln(x+w,y+h,x,y+h).slice(1),_ln(x,y+h,x,y).slice(1))}
+function _tr(x1,y1,x2,y2,x3,y3){return _ln(x1,y1,x2,y2).concat(_ln(x2,y2,x3,y3).slice(1),_ln(x3,y3,x1,y1).slice(1))}
+function _cv(pts){const q=[];for(let i=0;i<pts.length-1;i++)q.push(..._ln(pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1]).slice(i?1:0));return q}
+const PARTS={
+ elephant:[()=>_el(520,570,230,150),()=>_el(300,430,115,100),()=>_el(310,440,55,85),()=>_cv([[330,500],[360,620],[330,720],[370,760]]),()=>_rc(430,660,55,180),()=>_rc(600,660,55,180),()=>_cv([[740,540],[790,600],[780,680]])],
+ quadruped:[()=>_el(520,560,210,120),()=>_el(300,430,95,85),()=>_tr(250,370,270,300,300,365),()=>_tr(310,365,340,300,355,375),()=>_rc(430,640,45,150),()=>_rc(590,640,45,150),()=>_cv([[720,520],[790,470],[810,420]])],
+ fish:[()=>_el(500,500,220,110),()=>_tr(700,500,810,420,810,580),()=>_el(400,470,18,18),()=>_cv([[450,430],[520,380],[560,430]]),()=>_cv([[500,590],[540,650],[580,600]])],
+ bird:[()=>_el(500,500,150,110),()=>_el(360,400,70,65),()=>_tr(300,400,250,415,300,430),()=>_cv([[520,470],[650,380],[700,350]]),()=>_ln(480,600,480,700),()=>_ln(540,600,540,700)],
+ vehicle:[()=>_rc(250,450,500,160),()=>_el(370,650,65,65),()=>_el(630,650,65,65),()=>_rc(300,470,120,80),()=>_rc(470,470,120,80),()=>_ln(200,610,800,610)],
+ house:[()=>_rc(330,430,340,300),()=>_tr(300,430,500,280,700,430),()=>_rc(460,570,90,160),()=>_rc(380,470,70,70),()=>_rc(560,470,70,70),()=>_cv([[700,300],[740,240],[730,200]])],
+ tree:[()=>_rc(470,520,70,260),()=>_el(500,380,190,140),()=>_el(380,300,80,70),()=>_el(620,300,80,70),()=>_ln(250,790,750,790)],
+ sun:[()=>_el(500,420,120,120),()=>_ln(500,240,500,180),()=>_ln(500,600,500,660),()=>_ln(320,420,260,420),()=>_ln(680,420,740,420),()=>_ln(370,290,330,250),()=>_ln(630,290,670,250)],
+ flower:[()=>_el(500,420,50,50),()=>_el(500,330,45,60),()=>_el(500,510,45,60),()=>_el(410,420,60,45),()=>_el(590,420,60,45),()=>_ln(500,470,500,750),()=>_cv([[500,640],[430,600],[420,570]])],
+ fruit:[()=>_el(500,540,140,130),()=>_ln(500,410,510,340),()=>_cv([[510,350],[570,320],[600,340]])],
+ ball:[()=>_el(500,500,150,150),()=>_el(500,500,60,60),()=>_ln(350,500,440,500),()=>_ln(560,500,650,500),()=>_ln(500,350,500,440)],
+ boat:[()=>_cv([[280,550],[350,680],[650,680],[720,550]]),()=>_ln(500,550,500,280),()=>_tr(500,290,500,520,620,520),()=>_ln(200,720,800,720)],
+ plane:[()=>_cv([[250,500],[700,480],[760,500],[700,520]]),()=>_tr(430,500,330,600,480,520),()=>_tr(430,500,340,400,470,490),()=>_tr(690,480,730,420,720,485)],
+ device:[()=>_rc(330,350,340,240),()=>_rc(370,390,260,160),()=>_ln(500,590,500,660),()=>_rc(420,660,160,30)],
+ guitar:[()=>_el(430,600,110,130),()=>_el(430,600,40,40),()=>_rc(520,430,40,240),()=>_rc(510,400,60,50),()=>_ln(450,560,540,470)],
+ star:[()=>_cv([[500,300],[560,450],[720,450],[600,540],[640,700],[500,600],[360,700],[400,540],[280,450],[440,450],[500,300]])],
+ pizza:[()=>_tr(350,350,650,350,500,750),()=>_el(450,430,28,28),()=>_el(530,480,28,28),()=>_el(480,580,28,28),()=>_ln(340,350,660,350)],
+ mountain:[()=>_tr(200,700,420,350,640,700),()=>_tr(480,700,680,420,880,700),()=>_tr(380,420,420,350,460,420),()=>_ln(150,700,850,700)],
+ person:[()=>_el(500,360,70,70),()=>_rc(440,440,120,180),()=>_ln(440,470,360,560),()=>_ln(560,470,640,560),()=>_ln(470,620,460,760),()=>_ln(530,620,540,760)]
+};
+function botParts(subj,cat){const s=(subj||'').toLowerCase();
+ if(/elephant|فيل/.test(s))return PARTS.elephant;
+ if(/cat|dog|lion|tiger|horse|wolf|fox|bear|camel|goat|rabbit|monkey|giraffe|zebra|cow|sheep|mouse|deer|قطة|كلب|أسد|نمر|حصان|جمل/.test(s))return PARTS.quadruped;
+ if(/fish|shark|whale|dolphin|سمك/.test(s))return PARTS.fish;
+ if(/bird|owl|eagle|duck|chicken|parrot|عصفور|بطة|دجاج/.test(s))return PARTS.bird;
+ if(/car|bus|truck|taxi|سيارة/.test(s))return PARTS.vehicle;
+ if(/house|castle|building|mosque|school|منزل|بيت/.test(s))return PARTS.house;
+ if(/tree|palm|forest|شجرة/.test(s))return PARTS.tree;
+ if(/sun|شمس/.test(s))return PARTS.sun;
+ if(/flower|rose|وردة/.test(s))return PARTS.flower;
+ if(/apple|orange|banana|fruit|تفاح|موز/.test(s))return PARTS.fruit;
+ if(/ball|football|كرة/.test(s))return PARTS.ball;
+ if(/boat|ship|قارب/.test(s))return PARTS.boat;
+ if(/plane|airplane|طائرة/.test(s))return PARTS.plane;
+ if(/phone|computer|tv|laptop|هاتف/.test(s))return PARTS.device;
+ if(/guitar|piano|عود/.test(s))return PARTS.guitar;
+ if(/star|نجمة/.test(s))return PARTS.star;
+ if(/pizza|بيتزا/.test(s))return PARTS.pizza;
+ if(/mountain|جبل/.test(s))return PARTS.mountain;
+ if(/doctor|teacher|man|woman|boy|girl|ولد/.test(s))return PARTS.person;
+ const byCat={Animal:PARTS.quadruped,Food:PARTS.fruit,Place:PARTS.house,Nature:PARTS.tree,Sport:PARTS.ball,Technology:PARTS.device,Clothing:PARTS.person,Transport:PARTS.vehicle,Music:PARTS.guitar,Space:PARTS.star,Job:PARTS.person,Object:PARTS.device};
+ return byCat[cat]||PARTS.sun}
+function drawPart(r,p){
+ const isImp=p.id===r.imposter;let parts=botParts(r.subj&&r.subj[2],r.subj&&r.subj[0]);
+ if(isImp&&Math.random()<0.6){const alt=[PARTS.sun,PARTS.fruit,PARTS.ball,PARTS.star];parts=alt[Math.floor(Math.random()*alt.length)]}
+ const idx=(r.turn||0)%parts.length;let q;
+ if(isImp&&Math.random()<0.35){q=[];const cx=300+Math.random()*400,cy=300+Math.random()*400,R=60+Math.random()*120;for(let t=0;t<=8;t++)q.push([cx-R+t*R/4,cy+(t%2?-R/3:R/3)])}
+ else q=parts[idx]();
+ q=q.map(z=>[Math.max(10,Math.min(990,Math.round(z[0]))),Math.max(10,Math.min(990,Math.round(z[1])))]);
+ const col=Math.floor(Math.random()*10),sz=4+Math.floor(Math.random()*8);
+ r.strokes.push({p:p.id,c:col,s:sz,pts:q,turn:r.turn});
+ for(const x of r.players){H.send(x,{t:'s0',c:col,s:sz,x:q[0][0],y:q[0][1]});H.send(x,{t:'s1',pts:q.slice(1)})}}
 function drawShape(r, p) {
   const type = Math.floor(Math.random() * 4), cx = 250 + Math.random() * 500, cy = 250 + Math.random() * 500, R = 70 + Math.random() * 150, pts = [];
   if (type === 0) for (let a = 0; a <= 6.4; a += 0.4) pts.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]);
@@ -331,7 +390,7 @@ function drawShape(r, p) {
 function botsAct(r) {
   const ph = r.phase, bots = r.players.filter(p => p.bot && p.conn); if (!bots.length && ph !== 'result') return; const stamp = r.round + ph + (r.turn || 0);
   if (ph === 'wc') for (const b of bots) later(r, 2000 + Math.random() * 9000, () => { if (r.phase !== 'wc') return; const l = (BW[r.settings.wcl] || {})[r.wcLetter] || []; r.wcWords[b.id] = l.length && Math.random() < 0.8 ? l[Math.floor(Math.random() * l.length)] : ''; if (live(r).every(x => r.wcWords[x.id] !== undefined)) { clearTimeout(r.timer); scoreWC(r); } else broadcast(r); });
-  if (ph === 'draw') { const d = byId(r, r.order[r.turn]); if (d && d.bot) later(r, 2000 + Math.random() * 7000, () => { if (r.phase === 'draw' && r.order[r.turn] === d.id) { drawShape(r, d); if (Math.random() < 0.5) later(r, 800, () => { if (r.phase === 'draw' && r.order[r.turn] === d.id) drawShape(r, d); }); } }); }
+  if (ph === 'draw') { const d = byId(r, r.order[r.turn]); if (d && d.bot) later(r, 2000 + Math.random() * 7000, () => { if (r.phase === 'draw' && r.order[r.turn] === d.id) { drawPart(r, d); if (Math.random() < 0.5) later(r, 800, () => { if (r.phase === 'draw' && r.order[r.turn] === d.id) drawPart(r, d); }); } }); }
   if (ph === 'math') for (const b of bots) later(r, 5000 + Math.random() * 8000, () => { if (r.phase !== 'math' || r.mathAns[b.id] !== undefined) return; r.mathAns[b.id] = Math.random() < 0.5 ? r.mathQ.a : String(+r.mathQ.a + 1 + Math.floor(Math.random() * 4)); if (!r.mathWin && r.mathAns[b.id] === r.mathQ.a) { r.mathWin = b.id; b.score += 2; clearTimeout(r.timer); showMath(r); } else broadcast(r); });
   if (ph === 'quiz') for (const b of bots) later(r, 2000 + Math.random() * 9000, () => { if (r.phase !== 'quiz') return; const pool = r.settings.wcl === 'ar' ? r.qzQ.ar : r.qzQ.en; const isImp = r.imposter === b.id; r.qzAns[b.id] = Math.random() < (isImp ? 0.55 : 0.9) ? pool[Math.floor(Math.random() * pool.length)] : ''; if (live(r).every(x => r.qzAns[x.id] !== undefined)) { clearTimeout(r.timer); showQuiz(r); } else broadcast(r); });
   if (ph === 'copy') { const d = byId(r, r.copyBy); if (d && d.bot) later(r, 2500 + Math.random() * 5000, () => { if (r.phase === 'copy' && r.copyBy === d.id) { drawShape(r, d); later(r, 900, () => { if (r.phase === 'copy' && r.copyBy === d.id) drawShape(r, d); }); } }); }
@@ -349,7 +408,7 @@ function botsAct(r) {
     r.votes[b.id] = pick; if (live(r).every(x => r.votes[x.id] !== undefined)) tally(r, ph === 'runoff'); else broadcast(r); });
   if (ph === 'defense') { const a = byId(r, r.accused); if (a && a.bot) later(r, 3000, () => { if (r.phase === 'defense') { const l = BOT_DEF[Math.floor(Math.random() * BOT_DEF.length)]; r.defense = l[Math.random() < 0.5 ? 0 : 1]; broadcast(r); later(r, 4000, () => { if (r.phase === 'defense') { clearTimeout(r.timer); afterDefense(r); } }); } }); }
   if (ph === 'guess') { const i = byId(r, r.imposter); if (i && i.bot) later(r, 5000 + Math.random() * 8000, () => { if (r.phase === 'guess') { const pool = H.W.filter(w => w[0] === r.subj[0]); const g = Math.random() < 0.35 ? r.subj[2] : pool[Math.floor(Math.random() * pool.length)][2]; clearTimeout(r.timer); finish(r, null, g); } }); }
-  if (ph === 'result' && r.isPublic && humans(r).length) later(r, 20000, () => { if (r.phase === 'result' && humans(r).length) { r.players = r.players.filter(x => x.conn); while (r.players.length < 3) addBot(r); startRound(r); } });
+  if (ph === 'result' && r.isPublic && humans(r).length) later(r, 20000, () => { if (r.phase === 'result' && humans(r).length) { r.players = r.players.filter(x => x.conn); while (r.players.length < 4) addBot(r); startRound(r); } });
 }
 setInterval(() => { const open = [...rooms.values()].filter(x => x.isPublic && x.phase === 'lobby' && x.players.length < 6); if (!open.length) makeRoom(true); }, 5000);
 function listPublic() { return [...rooms.values()].filter(x => (x.isPublic || x.isListed) && x.phase === 'lobby' && x.players.length < 6 && humans(x).length).map(x => ({ code: x.code, n: x.players.length, max: x.maxP || 6, ds: x.settings.drawSecs, host: (byId(x, x.hostId) || {}).name })); }

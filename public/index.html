@@ -193,7 +193,7 @@ function onMsg(m){
  else if(m.t==='err'){toast(m.m==='notactive'?tn2('notyet'):(t('err')[m.m]||m.m));if(m.m==='norejoin'){st=null;me=null;wantRejoin=null;localStorage.removeItem('wdtTok');sessionStorage.removeItem('wdtTok');screen='home';render()}}
  else if(m.t==='state'){const prev=st;clockOff=m.now-Date.now();st=m;screen='game';setTimeout(vcSync,50);
   if(!prev||prev.phase!==m.phase){phaseEnter(prev,m)}
-  if(m.phase==='draw'&&prev&&prev.turn&&prev.turn.i!==m.turn.i){strokes=strokes.filter(s=>s.keep);if(m.turn.drawer===me){sfx('ask');vib([100,60,100])}else sfx('click')}
+  if(m.phase==='draw'&&prev&&prev.turn&&prev.turn.i!==m.turn.i){if(m.turn.drawer===me){sfx('ask');vib([100,60,100])}else sfx('click')}
   if(m.phase==='lobby'&&prev&&prev.phase!=='lobby'){chatLog=[]}
   render()}
  else if(m.t==='clear'){strokes=[];chatLog=[];window.qzDraft='';window.wcDraft='';window.GHOST=null}
