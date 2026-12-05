@@ -140,7 +140,8 @@ function onMsg(m) {
   }
   if (m.t === 'err') {
     LOG('ERR ' + m.m);
-    if (m.m === 'norejoin' || m.m === 'noroom') { roomCode = null; myToken = null; try { fs.unlinkSync(CODE_FILE); fs.unlinkSync(ROOMFILE); } catch {} setTimeout(() => send({ t: 'create', maxP: 4, drawSecs: 20, discSecs: 180 }), 500); }
+    if (m.m === 'norejoin' && roomCode) { myToken = null; LOG('rejoin failed, trying join-by-code ' + roomCode); return setTimeout(() => send({ t: 'join', code: roomCode, name: USER, av: 0 }), 400); }
+    if (m.m === 'norejoin' || m.m === 'noroom' || m.m === 'full') { roomCode = null; myToken = null; try { fs.unlinkSync(CODE_FILE); fs.unlinkSync(ROOMFILE); } catch {} setTimeout(() => send({ t: 'create', maxP: 4, drawSecs: 20, discSecs: 180 }), 500); }
     return;
   }
 }
@@ -151,12 +152,12 @@ function connect() {
   ws.on('open', () => { LOG('connected'); lastMsg = Date.now(); send({ t: 'login', user: USER, pass: PASS }); });
   ws.on('message', d => { lastMsg = Date.now(); try { onMsg(JSON.parse(d)); } catch {} });
   ws.on('error', e => LOG('ws error ' + e.message));
-  ws.on('close', () => { LOG('closed; reconnecting in 4s'); if (!stopped) setTimeout(connect, 4000); });
+  ws.on('close', () => { LOG('closed; reconnecting in 1s'); if (!stopped) setTimeout(connect, 1000); });
 }
 
-process.on('SIGTERM', () => { stopped = true; try { send({ t: 'leave' }); } catch {} setTimeout(() => process.exit(0), 500); });
+process.on('SIGTERM', () => { stopped = true; try { ws && ws.terminate(); } catch {} setTimeout(() => process.exit(0), 300); });
 const iv = setInterval(() => { if (ws && ws.readyState === 1) send({ t: 'ping' }); }, 15000);
-const wd = setInterval(() => { if (ws && ws.readyState === 1 && Date.now() - lastMsg > 45000) { LOG('watchdog: server silent 45s, forcing reconnect'); try { ws.terminate(); } catch {} } }, 10000);
+const wd = setInterval(() => { if (ws && ws.readyState === 1 && Date.now() - lastMsg > 28000) { LOG('watchdog: server silent 28s, forcing reconnect'); try { ws.terminate(); } catch {} } }, 10000);
 wd.unref();
 iv.unref();
 connect();

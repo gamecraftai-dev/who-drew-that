@@ -136,5 +136,5 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => engine.onClose(ws));
 });
 setInterval(() => { wss.clients.forEach(ws => { if (!ws.alive) return ws.terminate(); ws.alive = false; try { ws.ping(); } catch {} });
-  for (const [k, r] of rooms) if (!engine.humans(r).length && r.emptySince && now() - r.emptySince > 120000) { clearTimeout(r.timer); rooms.delete(k); } }, 15000);
+  for (const [k, r] of rooms) if (!engine.humans(r).length && r.emptySince && now() - r.emptySince > 120000) { clearTimeout(r.timer); rooms.delete(k); console.log('ROOM-DEL reaper', k); } }, 15000);
 server.listen(PORT, () => console.log('WDT server on', PORT));
