@@ -78,6 +78,7 @@ const engine = createEngine({
   setPic: (u, d, free) => A.setPic(u, d, free), grant: (u, o) => A.grant(u, o), buy: (u, i, free) => A.buy(u, i, free),
   setLoc: (u, c, ci) => A.setLoc(u, c, ci), setAdmOff: (u, off) => A.setAdmOff(u, off),
   mkCode: r => A.mkCode(r), redeem: (u, c) => A.redeem(u, c),
+  tournAdd: (u, p, w) => A.tournAdd(u, p, w), tournBoard: w => A.tournBoard(w), tournFinalize: w => A.tournFinalize(w), tournChamp: () => A.tournChamp(),
   order: (u, g, i, id, free) => A.order(u, g, i, id, free), myOrders: u => A.myOrders(u), allOrders: () => A.allOrders(), setOrder: (id, st) => A.setOrder(id, st),
   byOrderUser: u => u ? A.acct(u) : null, clientsOf: u => [...wss.clients].filter(c => c.acct && A.key(c.acct.user) === u),
   notifyOrder: o => MAILER.sendRedemption('NEW REDEMPTION REQUEST (pending, deliver manually)\n\nOrder: ' + o.id + '\nPlayer: ' + o.name + (o.email ? ' <' + o.email + '>' : '') + '\nGame: ' + o.game + '\nItem: ' + o.amt + ' ' + o.cur + '\nCoins spent: ' + o.coins + '\nPlayer ID / username: ' + o.gid + '\nTime: ' + new Date(o.at).toISOString() + '\n\nOpen the game > Settings > Admin > Pending redemptions to mark it done or reject (rejecting refunds the coins).'),

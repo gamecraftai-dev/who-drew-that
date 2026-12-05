@@ -26,6 +26,23 @@ function makeRoom(isPublic) {
     strokes: [], order: [], turn: 0, votes: {}, tied: null, accused: null, imposter: null, subj: null, round: 0, result: null, host: null, used: new Set(), emptySince: 0 };
   rooms.set(r.code, r); return r;
 }
+// ---- Weekly tournament: active Sundays 22:00-23:00 Africa/Casablanca (TOURN_FORCE=1 forces active, for tests) ----
+function tournCasablanca(t) { const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Casablanca', weekday: 'short', hour: '2-digit', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(t)); const g = ty => parts.find(p => p.type === ty).value; return { wd: g('weekday'), hr: +g('hour'), date: g('year') + '-' + g('month') + '-' + g('day') }; }
+function tournActiveAt(t) { if (H.env.TOURN_FORCE === '1') return true; if (H.env.TOURN_FORCE === '0') return false; const c = tournCasablanca(t); return c.wd === 'Sun' && c.hr === 22; }
+function tournWeek() { return tournCasablanca(now()).date; }
+function tournNextStart() { if (H.env.TOURN_FORCE === '1') return now(); const t0 = now(); for (let h = 1; h <= 24 * 8; h++) { const t = Math.ceil((t0 + 1) / 3600e3) * 3600e3 + (h - 1) * 3600e3; if (tournActiveAt(t)) return t; } return 0; }
+let tournWasActive = false;
+setInterval(() => {
+  const active = tournActiveAt(now());
+  if (active) {
+    if (![...rooms.values()].some(x => x.isTournament && x.phase === 'lobby' && x.players.length < (x.maxP || 6))) { const r = makeRoom(true); r.isTournament = true; }
+  } else if (tournWasActive) {
+    const top = H.tournFinalize(tournWeek());
+    if (top && top.length) for (const r of rooms.values()) if (r.isTournament) for (const q of r.players) H.send(q, { t: 'chat', from: '', text: 'Tournament over! Winner: ' + top[0].u + ' (' + top[0].v + ' pts)' + (top[1] ? ' - 2nd ' + top[1].u : '') + (top[2] ? ' - 3rd ' + top[2].u : '') + '. Prizes: 150/75/40 coins.', kind: 'msg' });
+  }
+  tournWasActive = active;
+}, 10000);
+
 const byId = (r, id) => r.players.find(p => p.id === id);
 const live = r => r.players.filter(p => p.conn);
 const humans = r => r.players.filter(p => p.conn && !p.bot);
@@ -47,7 +64,7 @@ function view(r, p) {
   const o = { t: 'state', now: now(), code: r.code, phase: r.phase, ends: r.ends, host: r.hostId, settings: r.settings, round: r.round,
     players: r.players.map(x => ({ id: x.id, name: x.name, av: x.av, score: x.score, conn: x.conn, adm: H.isAdm(x.ak) && !x.admOff, vt: H.tierK(x.ak), pic: x.ak && H.picv(x.ak) ? x.ak + '.' + H.picv(x.ak) : (x.sk ? 'sk.' + x.sk : ''), bot: !!x.bot, voice: !!x.voice, ready: !!x.ready, voted: r.votes[x.id] !== undefined })),
     you, turn: r.phase === 'draw' ? { i: r.turn, n: r.order.length, drawer: r.order[r.turn] } : undefined,
-    hostLine: r.host, tied: r.tied, accused: r.accused, lobbyEnds: r.lobbyEnds || 0, pub: r.isPublic };
+    hostLine: r.host, tied: r.tied, accused: r.accused, lobbyEnds: r.lobbyEnds || 0, pub: r.isPublic, tn: !!r.isTournament };
   if (r.phase === 'wc' || r.phase === 'wcr') { o.wc = { letter: r.wcLetter, sent: r.wcWords && r.wcWords[p.id] !== undefined }; if (r.phase === 'wcr') o.wcRes = r.wcRes; }
   if (r.phase === 'quiz' || r.phase === 'quizr') { o.quiz = { q: { en: r.qzQ.q[0], ar: r.qzQ.q[1] }, sent: r.qzAns && r.qzAns[p.id] !== undefined }; if (r.phase === 'quizr') o.quizRes = r.qzRes; }
   if (r.phase === 'copy') o.copy = { by: r.copyBy, ghost: r.origStrokes || [] };
@@ -150,6 +167,7 @@ function finish(r, why, guess) {
     const humans = r.players.filter(q => !q.bot).length;
     let cf = 1; if (humans <= 1) cf = 0.25; if (roundSecs < 30) cf = 0;
     const ms = H.award(p.ak, { g: 1, w: won ? 1 : 0, wi: (won && p.id === r.imposter) ? 1 : 0, wn: (won && p.id !== r.imposter) ? 1 : 0, pts: Math.max(0, p.score - (p.s0 || 0)), secs: roundSecs, coins: Math.round((3 + (won ? 10 : 0) + (p.miniW || 0)) * H.mult(acct) * cf) });
+    if (r.isTournament && tournActiveAt(now())) H.tournAdd(p.ak, Math.max(0, p.score - (p.s0 || 0)) + (won ? 2 : 0), tournWeek());
     if (ms) { for (const q of r.players) H.send(q, { t: 'chat', from: p.id, text: '🎁 ' + p.name + ' is the FIRST to collect 10,000 coins and wins the developer gift!', kind: 'msg' }); H.send(p, { t: 'giftcode', code: ms }); }
     H.send(p, { t: 'profile', profile: { ...H.pub(acct), admin: H.isAdm(p.ak), adminpw: H.adminpw() } }); }
   r.host = host(impWin ? 'fooled' : 'caught');
@@ -224,6 +242,8 @@ function handle(ws, m) {
   if (['create', 'quick', 'join'].includes(m.t)) { if (!ws.acct) return H.sendws(ws, { t: 'autherr', m: 'needlogin' }); m.name = ws.acct.user; ws.sk = Math.max(0, Math.min(26, m.sk | 0)); if (ws.sk > 20 && !(ws.acct && (H.vipd(ws.acct) > 0 || (ws.acct.skins || []).includes(ws.sk)))) ws.sk = 0; ws.admOff = !!m.admOff; }
   if (m.t === 'create') { const r = makeRoom(false); r.isListed = !!m.listed; r.maxP = Math.max(4, Math.min(6, +m.maxP || 6)); if (m.drawSecs) r.settings.drawSecs = Math.max(MIN_DRAW, Math.min(40, +m.drawSecs)); if (m.discSecs) r.settings.discSecs = Math.max(MIN_DISC, Math.min(300, +m.discSecs)); return join(ws, r, m.name, m.av); }
   if (m.t === 'quick') { let r = [...rooms.values()].find(x => x.isPublic && x.phase === 'lobby' && x.players.length < 6) || makeRoom(true); return join(ws, r, m.name, m.av); }
+  if (m.t === 'tourn') { const active = tournActiveAt(now()); return H.sendws(ws, { t: 'tournres', active, week: tournWeek(), nextAt: active ? 0 : tournNextStart(), endsAt: active ? Math.ceil(now() / 3600e3) * 3600e3 : 0, board: H.tournBoard(tournWeek()), champ: H.tournChamp() }); }
+  if (m.t === 'tournjoin') { if (!tournActiveAt(now())) return H.sendws(ws, { t: 'err', m: 'notactive' }); let r = [...rooms.values()].find(x => x.isTournament && x.phase === 'lobby' && x.players.length < (x.maxP || 6)); if (!r) { r = makeRoom(true); r.isTournament = true; } return join(ws, r, m.name, m.av); }
   if (m.t === 'join') { const r = rooms.get(String(m.code)); if (!r) return H.sendws(ws, { t: 'err', m: 'noroom' }); return join(ws, r, m.name, m.av); }
   if (m.t === 'bots') { const c = ws.ctx; if (!c) return; const { r, p } = c; if (r.hostId !== p.id || r.phase !== 'lobby') return; const n = Math.max(4, Math.min(6, m.n | 0 || 4)); while (r.players.length < n) addBot(r); broadcast(r); return; }
   if (m.t === 'rejoin') {

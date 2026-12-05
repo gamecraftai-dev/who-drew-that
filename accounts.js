@@ -107,4 +107,12 @@ function setOrder(id, st) {
   if (st === 'rejected' && o.coins) { const a = db[o.user]; if (a) a.coins = (a.coins || 0) + o.coins; }
   save(); return { ok: true, order: o };
 }
-module.exports = { order, myOrders, pendingOrders, allOrders, setOrder, grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName, setLoc, setAdmOff, mkCode, redeem, byEmail, setPassword };
+// ---- Weekly tournament: Sundays 22:00 Africa/Casablanca. Standings for one week; top 3 prizes paid at finalize. Nothing here auto-delivers anything else. ----
+const TOURN_PRIZES = [150, 75, 40];
+function tdb() { if (!db[':tournament']) db[':tournament'] = { week: '', board: {}, done: false, champ: '' }; return db[':tournament']; }
+function tournAdd(user, pts, week) { const t = tdb(); if (t.week !== week) { t.week = week; t.board = {}; t.done = false; } const k = key(user); t.board[k] = (t.board[k] || 0) + Math.max(0, pts | 0); save(); return t.board[k]; }
+function tournBoard(week) { const t = tdb(); if (t.week !== week) return []; return Object.entries(t.board).filter(([, v]) => v > 0).map(([k, v]) => ({ u: db[k] ? db[k].user : k, v })).sort((x, y) => y.v - x.v).slice(0, 20); }
+function tournFinalize(week) { const t = tdb(); if (t.week !== week || t.done) return null; t.done = true; const top = tournBoard(week).slice(0, 3); top.forEach((x, i) => { const a2 = db[key(x.u)]; if (a2) a2.coins = (a2.coins || 0) + TOURN_PRIZES[i]; }); t.champ = top.length ? top[0].u : ''; save(); return top; }
+function tournChamp() { return tdb().champ || ''; }
+
+module.exports = { tournAdd, tournBoard, tournFinalize, tournChamp, order, myOrders, pendingOrders, allOrders, setOrder, grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName, setLoc, setAdmOff, mkCode, redeem, byEmail, setPassword };

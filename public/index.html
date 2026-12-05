@@ -143,13 +143,14 @@ function onMsg(m){
  if(m.t==='picok'){AUTH.pv=m.pv;MYPIC=AUTH.ak+'.'+m.pv;toast('OK');return render()}
  if(m.t==='giftcode'){AUTH.coin10k=m.code;celebrate(m.code);return render()}
  if(m.t==='profile'){AUTH=m.profile;return render()}
+ if(m.t==='tournres'){TINFO=m;renderTn();return}
  if(typeof rdMsg==='function'&&rdMsg(m))return;
  if(m.t==='buyres'){toast(m.ok?'🪙 ✅':(m.m==='poor'?'🪙 '+at2('poork'):(m.m||'—')));return}
  if(m.t==='needcode'){pendEmail=m.email;authMode=m.kind==='reset'?'reset':'verify';authErr='';return render()}
  if(m.t==='authok'){AUTH=m.profile;MYPIC=m.profile.pv?m.profile.ak+'.'+m.profile.pv:'';S.name=m.profile.user;if(m.profile.admin)S.admOff=!!m.profile.admOff;localStorage.wdtAcct=1;localStorage.wdtAT=m.tok;localStorage.wdtUser=m.profile.user;save();authErr='';return render()}
  if(m.t==='autherr'){if(m.m==='badlogin'&&localStorage.wdtAT&&!AUTH){delete localStorage.wdtAT}const ae=document.getElementById('aerr');const mm=(AT[S.lang]&&AT[S.lang][m.m])||AT.en[m.m]?at(m.m):at2(m.m);if(ae){ae.textContent=mm;return}authErr=mm;toast(mm);return render()}
  if(m.t==='joined'){me=m.id;localStorage.wdtTok=m.token;sessionStorage.wdtTok=m.token;wantRejoin=true;if(OFFLINE)send({t:'bots',n:4})}
- else if(m.t==='err'){toast(t('err')[m.m]||m.m);if(m.m==='norejoin'){st=null;me=null;wantRejoin=null;localStorage.removeItem('wdtTok');sessionStorage.removeItem('wdtTok');screen='home';render()}}
+ else if(m.t==='err'){toast(m.m==='notactive'?tn2('notyet'):(t('err')[m.m]||m.m));if(m.m==='norejoin'){st=null;me=null;wantRejoin=null;localStorage.removeItem('wdtTok');sessionStorage.removeItem('wdtTok');screen='home';render()}}
  else if(m.t==='state'){const prev=st;clockOff=m.now-Date.now();st=m;screen='game';setTimeout(vcSync,50);
   if(!prev||prev.phase!==m.phase){phaseEnter(prev,m)}
   if(m.phase==='draw'&&prev&&prev.turn&&prev.turn.i!==m.turn.i){strokes=strokes.filter(s=>s.keep);}
@@ -170,6 +171,15 @@ function unlock(k){if(!S.ach[k]){S.ach[k]=1;save()}}
 function render(){dir();try{musicFor(st?st.phase:'menu')}catch(e){}if(!st&&VC.on){VC.on=false;Object.values(VC.pcs).forEach(p=>p.close());VC.pcs={};Object.values(VC.audio).forEach(a=>a.remove());VC.audio={};try{VC.stream.getTracks().forEach(t=>t.stop())}catch(e){}}setTimeout(vcBtn,0);if(!AUTH)return renderAuth();if(screen==='game'&&st){return renderGame()}
  if(screen==='vip')return renderVip();if(screen==='pubset')return renderPubSet();if(screen==='settings')return renderSettings();if(screen==='shop')return renderShop();if(screen==='redeem')return renderRedeem();if(screen==='stats')return renderStats();if(screen==='lb')return renderLb();renderHome()}
 function head(){return `<img src="/icon.png" alt="" style="width:72px;height:72px;border-radius:18px;margin:2px auto 4px;display:block;box-shadow:0 4px 14px #0008"><h1>${t('title')} <span>${t('title2')}</span></h1>`}
+let TINFO=null;
+const TN={en:{live:'Tournament LIVE',ends:'ends in',join:'Join tournament',next:'Next tournament',sun:'Every Sunday 22:00 Morocco time',champ:'Last winner',pts:'pts',top:'This week',none:'No tournament games yet this week',notyet:'The tournament opens Sunday 22:00 Morocco time'},ar:{live:'البطولة مباشرة الآن',ends:'تنتهي بعد',join:'ادخل البطولة',next:'البطولة القادمة',sun:'كل أحد الساعة 22:00 بتوقيت المغرب',champ:'آخر فائز',pts:'نقطة',top:'هذا الأسبوع',none:'لا مباريات بطولة هذا الأسبوع بعد',notyet:'البطولة تفتح يوم الأحد الساعة 22:00 بتوقيت المغرب'}};
+const tn2=k=>(TN[S.lang]&&TN[S.lang][k])||TN.en[k];
+function pollTourn(){if(ws&&ws.readyState===1&&AUTH&&!OFFLINE)send({t:'tourn'})}
+setInterval(()=>{if(!st)pollTourn()},30000);
+function fmtLeft(ms){const s=Math.max(0,Math.round(ms/1000));const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m2=Math.floor(s%3600/60);return d?d+'d '+h+'h':(h?h+'h '+m2+'m':m2+'m')}
+function renderTn(){const el=document.getElementById('tncard');if(!el||!TINFO)return;const m=TINFO;const top=(m.board||[]).slice(0,3).map((x,i)=>`<div class="row" style="justify-content:space-between"><span>${i+1}. ${esc(x.u)}</span><b>${x.v} ${tn2('pts')}</b></div>`).join('');
+ if(m.active){el.innerHTML=`<div class="card col" style="background:linear-gradient(135deg,#3a2f12,#241a08);border:1px solid #ffd45a55"><div class="row" style="justify-content:space-between"><b style="color:#ffd45a">${svgIcon('trophy')} ${tn2('live')}</b><span class="dim">${tn2('ends')} ${fmtLeft(m.endsAt-Date.now())}</span></div>${top||`<div class="dim">${tn2('none')}</div>`}<button class="p" id="tnj" style="background:linear-gradient(180deg,#ffd23f,#ff9f1c);color:#2a1700">${tn2('join')}</button></div>`;const b=document.getElementById('tnj');if(b)b.onclick=()=>{const ne=document.getElementById('nm');if(ne){S.name=ne.value.trim();save()}send({t:'tournjoin',name:S.name,av:S.av})}}
+ else{el.innerHTML=`<div class="card col"><div class="row" style="justify-content:space-between"><b>${svgIcon('trophy')} ${tn2('next')}</b><span class="dim">${m.nextAt?fmtLeft(m.nextAt-Date.now()):''}</span></div><div class="dim">${tn2('sun')}${m.champ?' · '+tn2('champ')+': <b>'+esc(m.champ)+'</b>':''}</div>${top?`<div class="dim">${tn2('top')}:</div>`+top:''}</div>`}}
 function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  app.innerHTML=`${head()}<div class="card col"><div style="display:flex;justify-content:center">${avatar(S.av,S.frame,64,MYPIC||(S.skin?'sk.'+S.skin:''))}</div><button id="pic" style="width:auto;margin:auto;padding:6px 14px">${at2('photo')} · 🪙10000</button><input id="pf" type="file" accept="image/*" hidden><div class="c dim">${ws&&ws.readyState===1?'':'⏳ '+t('conn')}</div><div class="c dim" id="onl"></div>
  <input id="nm" maxlength="14" placeholder="${t('name')}" value="${esc(S.name)}">
@@ -178,6 +188,7 @@ function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  <button class="fc" id="create"><span class="fi">${svgIcon('lock')}</span><span class="ft">${t('create')}<span class="fd">${at2('created')}</span></span></button>
  <button class="fc" id="pub"><span class="fi">${svgIcon('globe')}</span><span class="ft">${at2('pubc')}<span class="fd">${at2('pubd')}</span></span></button>
  <button class="fc" id="off"><span class="fi">${svgIcon('robot')}</span><span class="ft">${OFFLINE?(S.lang==='ar'?'الوضع المتصل':'Online mode'):(S.lang==='ar'?'لعب بدون نت':'Offline vs bots')}<span class="fd">${OFFLINE?(S.lang==='ar'?'العب أونلاين مع أصدقائك':'Play online with friends'):(S.lang==='ar'?'ضد الروبوتات، بدون إنترنت':'vs bots, no internet needed')}</span></span></button>
+ <div id="tncard"></div>
  <div class="row"><input id="cd" inputmode="numeric" maxlength="4" placeholder="${t('code')}"><button id="join">${t('join')}</button></div>
  <div id="rl">${roomsHtml()}</div>
  <button id="vip" style="background:linear-gradient(135deg,#3a2f12,#1b1608);color:#ffd45a;box-shadow:0 5px 0 #0007,inset 0 1px 0 #ffd45a55"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="1.15em" height="1.15em" style="vertical-align:-.2em"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg> VIP · ${at2('soon')}</button>
@@ -189,6 +200,7 @@ function renderHome(){const dk=new Date().toISOString().slice(0,10);S.dayKey=dk;
  <div class="dim c">${t('daily')}: ${t('dailyt')} ${S.dayWin===dk?'✅':''}</div>`;
  const nm=()=>{S.name=document.getElementById('nm').value.trim();save();return S.name};
  fetch('/online').then(r=>r.json()).then(j=>{const e=document.getElementById('onl');if(e)e.textContent='🟢 '+j.n+' '+(at2('online')||'online')}).catch(()=>{});
+ pollTourn();renderTn();
  document.getElementById('pic').onclick=()=>document.getElementById('pf').click();
  document.getElementById('pf').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const z=96,cv2=document.createElement('canvas');cv2.width=cv2.height=z;const m=Math.min(im.width,im.height),x=document.createElement('canvas').getContext?cv2.getContext('2d'):null;x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,z,z);let q=.75,d=cv2.toDataURL('image/jpeg',q);while(d.length>12000&&q>.3){q-=.1;d=cv2.toDataURL('image/jpeg',q)}send({t:'setpic',data:d});URL.revokeObjectURL(im.src)};im.src=URL.createObjectURL(f)};
  document.getElementById('avs').onclick=e=>{const s=e.target.closest('[data-i]');if(s){S.av=+s.dataset.i;save();renderHome()}};
