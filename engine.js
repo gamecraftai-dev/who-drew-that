@@ -66,7 +66,7 @@ function startRound(r) {
   const isCustom = r.customWords && r.customWords.length >= 3;
   let cands = H.W.filter(w => !r.used.has(w[2]) && (r.settings.cat === 'all' || w[0] === r.settings.cat));
   if (isCustom) { const cw = r.customWords.filter(w => !r.used.has('c:' + w)); const wp = cw.length ? cw : r.customWords; if (!cw.length) r.customWords.forEach(w => r.used.delete('c:' + w)); const w = pick(wp); cands = [['Custom', 'مخصص', w, w, '', '', CF[0], CF[1]]]; }
-  const pool = cands.length ? cands : W; if (!cands.length) r.used.clear();
+  const pool = cands.length ? cands : H.W; if (!cands.length) r.used.clear();
   r.subj = pick(pool); r.used.add(isCustom ? 'c:' + r.subj[2] : r.subj[2]);
   const ps = live(r); r.imposter = pick(ps).id; r.round++; r.fi = Math.floor(Math.random()*3); r.fact = { en: r.subj[6][r.fi], ar: r.subj[7][r.fi] }; r.strokes = []; r.votes = {}; r.tied = null; r.accused = null; r.result = null; r.defense = null; r.votesFinal = null;
   r.players.forEach(p => { p.ready = false; p.s0 = p.score; p.miniW = 0; }); r.roundStart = now();
