@@ -9,9 +9,9 @@
   const rbxP = [[400, 4.99], [800, 9.99], [1700, 19.99], [4500, 49.99], [10000, 99.99], [22500, 199.99]];
   const rbx = rbxP.map(([a, p]) => ({ id: 'rb' + a, amt: a, coins: Math.round(p / 4.99 * 150000 / 10000) * 10000 }));
   const C = {
-    ff: { name: 'Free Fire', cur: 'Diamonds', idLabel: 'Free Fire Player ID', idRe: '^[0-9]{6,14}$', rows: ff },
-    pubg: { name: 'PUBG Mobile', cur: 'UC', idLabel: 'PUBG Player ID', idRe: '^[0-9]{6,14}$', rows: pubg },
-    rbx: { name: 'Roblox', cur: 'Robux', idLabel: 'Roblox username', idRe: '^[A-Za-z0-9_]{3,20}$', rows: rbx },
+    ff: { name: 'Diamond Gift', cur: 'Diamonds', idLabel: 'Game Player ID', idRe: '^[0-9]{6,14}$', rows: ff },
+    pubg: { name: 'UC Gift', cur: 'UC', idLabel: 'Game Player ID', idRe: '^[0-9]{6,14}$', rows: pubg },
+    rbx: { name: 'Robux Gift', cur: 'Robux', idLabel: 'Game username', idRe: '^[A-Za-z0-9_]{3,20}$', rows: rbx },
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.CATALOG = C;
 })(typeof window !== 'undefined' ? window : globalThis);

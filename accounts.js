@@ -22,7 +22,7 @@ function retryLoad() { const d = Math.min(300000, 5000 * Math.pow(2, loadFail++)
 async function save() {
   if (!loaded) { console.error('acct save BLOCKED until initial load completes'); dirty = false; return; }
   if (saving) { dirty = true; return; } saving = true; dirty = false;
-  try { if (GH_TOKEN && GH_REPO) { const r = await gh('PUT', { message: 'acct', content: Buffer.from(JSON.stringify(db)).toString('base64'), ...(sha ? { sha } : {}) }); if (r.j.content) sha = r.j.content.sha; else if (r.s === 409 || r.s === 422) { const g = await gh('GET'); if (g.s === 200) sha = g.j.sha; dirty = true; } } else fs.writeFileSync(FILE, JSON.stringify(db)); } catch (e) { console.error('acct save', e.message); dirty = true; }
+  try { const dbSize = Buffer.byteLength(JSON.stringify(db)); if (dbSize > 700000) console.error('acct DB size warning: ' + dbSize + ' bytes (GitHub contents API 1MB limit near - migrate to a real DB)'); if (GH_TOKEN && GH_REPO) { const r = await gh('PUT', { message: 'acct', content: Buffer.from(JSON.stringify(db)).toString('base64'), ...(sha ? { sha } : {}) }); if (r.j.content) sha = r.j.content.sha; else if (r.s === 409 || r.s === 422) { const g = await gh('GET'); if (g.s === 200) sha = g.j.sha; dirty = true; } } else fs.writeFileSync(FILE, JSON.stringify(db)); } catch (e) { console.error('acct save', e.message); dirty = true; }
   saving = false; if (dirty) setTimeout(save, 2000);
 }
 const key = u => String(u).trim().toLowerCase();
@@ -138,4 +138,15 @@ function tournBoard(week) { const t = tdb(); if (t.week !== week) return []; ret
 function tournFinalize(week) { const t = tdb(); if (t.week !== week || t.done) return null; t.done = true; const top = tournBoard(week).slice(0, 3); top.forEach((x, i) => { const a2 = db[key(x.u)]; if (a2) a2.coins = (a2.coins || 0) + TOURN_PRIZES[i]; }); t.champ = top.length ? top[0].u : ''; save(); return top; }
 function tournChamp() { return tdb().champ || ''; }
 
-module.exports = { ready: () => loaded, rename, RENAME_COST, tournAdd, tournBoard, tournFinalize, tournChamp, order, myOrders, pendingOrders, allOrders, setOrder, grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName, setLoc, setAdmOff, mkCode, redeem, byEmail, setPassword };
+async function backup() {
+  if (!(GH_TOKEN && GH_REPO) || !loaded) return;
+  try {
+    const path = 'backups/accounts-' + new Date().toISOString().slice(0, 10) + '.json';
+    let sha2 = null; try { const g = await gh('GET'); } catch (_) {}
+    const rqPath = '/repos/' + GH_REPO + '/contents/' + path;
+    const rq = https.request({ hostname: 'api.github.com', path: rqPath, method: 'PUT', headers: { 'user-agent': 'wdt', authorization: 'Bearer ' + GH_TOKEN, accept: 'application/vnd.github+json', 'content-type': 'application/json' } }, r => { let b = ''; r.on('data', c => b += c); r.on('end', () => { console.log('backup', r.statusCode, path); }); });
+    rq.on('error', e => console.error('backup', e.message));
+    rq.write(JSON.stringify({ message: 'backup ' + path, content: Buffer.from(JSON.stringify(db)).toString('base64') })); rq.end();
+  } catch (e) { console.error('backup', e.message); }
+}
+module.exports = { ready: () => loaded, backup, rename, RENAME_COST, tournAdd, tournBoard, tournFinalize, tournChamp, order, myOrders, pendingOrders, allOrders, setOrder, grant, vipd, tier, tierK, mult, acct, award, buy, lb, setPic, getPic, picv, key, exists, load, signup, login, byToken, pub, reservedName, setLoc, setAdmOff, mkCode, redeem, byEmail, setPassword };

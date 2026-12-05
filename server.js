@@ -69,6 +69,8 @@ const uck = {};
 const PORT = process.env.PORT || 8080;
 const MIME = { '.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.webp':'image/webp','.ogg':'audio/ogg','.mp3':'audio/mpeg','.woff2':'font/woff2','.ttf':'font/ttf' };
 const isAdm = u => !!u && (process.env.ADMIN_USERS || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean).includes(A.key(u));
+// Periodic free backup of the accounts store to a timestamped GitHub file (raw content API, no 1MB read limit).
+setInterval(() => { try { A.backup(); } catch (e) { console.error('backup', e && e.message); } }, 6 * 3600 * 1000).unref();
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const now = () => Date.now();
 const engine = createEngine({
